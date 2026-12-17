@@ -1,0 +1,46 @@
+import { pick } from './theory';
+
+/** Random track-name generators for the "Now playing" label. */
+
+/** ASCII -> full-width forms (the classic vaporwave "ＡＥＳＴＨＥＴＩＣ" look). */
+export function fullwidth(s: string): string {
+  return [...s].map((ch) => {
+    const c = ch.charCodeAt(0);
+    if (ch === ' ') return '　';
+    return c >= 0x21 && c <= 0x7e ? String.fromCharCode(c + 0xfee0) : ch;
+  }).join('');
+}
+
+const V_A = ['Cloud', 'Plaza', 'Memory', 'Lobby', 'Pastel', 'Crystal', 'Ocean', 'Window', 'Mall', 'Sunset',
+  'Floppy', 'Dream', 'Chrome', 'Palm', 'Aqua', 'Lagoon', 'Silk', 'Neon', 'Satellite', 'Velvet', 'Marble',
+  'Echo', 'Hologram', 'Keyboard', 'Sky', 'Glass', 'Atrium', 'Fountain'];
+const V_B = ['Dreams', 'Lounge', 'Online', 'Paradise', 'Forever', 'Garden', 'Tower', 'Drive', 'Access',
+  'Horizon', 'Reverie', 'Systems', 'Utopia', 'Romance', 'Visions', 'Hotline', 'Escalator', 'Screensaver'];
+const V_JP = ['夢', '空', '雲', '海', '東京', '永遠', '記憶', '青い', '光', '未来', 'リゾート', 'エコー'];
+const V_SUFFIX = ['.wav', '™', '(1994)', '(Slowed)', '∞', '+', '95', 'II', '(Demo Tape)', '(Plaza Mix)', '(Side A)', 'Ver. 2.1'];
+
+export function vaporTitle(): string {
+  const a = pick(V_A), b = pick(V_B);
+  switch (Math.floor(Math.random() * 4)) {
+    case 0: return `${fullwidth(`${a} ${b}`)} ${pick(V_JP)}`;
+    case 1: return `${a} ${b} ${pick(V_SUFFIX)}`;
+    case 2: return `${pick(V_JP)} ${fullwidth(a.toUpperCase())} ${pick(V_SUFFIX)}`;
+    default: return `${a.toLowerCase()}_${b.toLowerCase()}${pick(['.wav', '.mid', '.aiff', '.exe'])}`;
+  }
+}
+
+const D_A = ['Requiem', 'Litany', 'Vigil', 'Hymn', 'Lament', 'Nocturne', 'Elegy', 'Psalm', 'Dirge', 'Vespers'];
+const D_B = ['Wet Stone', 'the Hollow Bell', 'the Last Lantern', 'the Crooked Gate', 'Sleeping Firs',
+  'a Pale Moon', 'the Unnamed', 'Ravens', 'the Iron Fence', 'Old Roots', 'Moss and Marble'];
+const D_SUFFIX = ['', '', '(Side B)', '— Movement II', '(Night Version)', '(Tower Recording)'];
+
+export function darkTitle(): string {
+  return `${pick(D_A)} ${pick(['for', 'of', 'beneath'])} ${pick(D_B)} ${pick(D_SUFFIX)}`.trim();
+}
+
+const R_A = ['Stairwell', 'Snowfall', 'Third Floor', 'Water Tower', 'Empty Ward', 'Room 302', 'Static', 'The Man on the Roof', 'Cold Radiator'];
+const R_B = ['(Unlocked)', '(4 a.m.)', '(Nobody Home)', '', '', '(Memory Card 2)', '(Rooftop Tape)'];
+
+export function roofTitle(): string {
+  return `${pick(R_A)} ${pick(R_B)}`.trim();
+}

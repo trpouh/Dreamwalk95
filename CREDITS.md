@@ -1,0 +1,54 @@
+# Credits
+
+Everything in Dreamwalk 95 is generated in code at runtime, with one
+exception: the giant glass hand in the Cloud Keys scene is an imported 3D
+model.
+
+## Hand model: `public/models/hand-right.glb`
+
+- **Asset:** "generic-hand" (right hand), from the WebXR Input Profiles
+  asset package
+- **Source:** <https://github.com/immersive-web/webxr-input-profiles/tree/main/packages/assets/profiles/generic-hand>
+  (file `right.glb`)
+- **Author / copyright:** Copyright (c) 2019 Amazon, WebXR Input Profiles
+  contributors
+- **License:** MIT, as stated in the package's own license file:
+  <https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/assets/LICENSE.md>.
+  The package README also says its assets are available under the MIT
+  license.
+- **Changes:** none to the file. At runtime the game re-parents the joints
+  into finger chains, poses them, and replaces the material with its own
+  glass shader.
+
+This is an interim model. It is rigged with the 25 WebXR hand joints but is
+low-poly, so it has no fingernails or tendon detail. A more realistic
+CC-BY candidate is ["Hand" by Zulkhan](https://sketchfab.com/3d-models/hand-2357fc26996545b99db0bff16d87efa6)
+(CC Attribution 4.0, rigged). It needs a Sketchfab login to download. If
+you swap it in, update this file and the in-game credits with the CC-BY
+attribution.
+
+### MIT License (generic-hand)
+
+```
+MIT License
+
+Copyright (c) 2019 Amazon
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is furnished
+to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice (including the next
+paragraph) shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS
+OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF
+OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```

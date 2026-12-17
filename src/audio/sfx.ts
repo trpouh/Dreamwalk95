@@ -1,0 +1,58 @@
+import type { AudioEngine } from './engine';
+import { noiseBurst } from './synth';
+
+/** One-shot world sounds on the SFX bus: water, doors, footsteps. */
+
+const live = (e: AudioEngine) => (e.ctx && e.ctx.state === 'running' ? e.ctx : null);
+
+/** Filtered noise on the dry bus and, quieter, on the reverb send. */
+function burst(e: AudioEngine, delay: number, dur: number, level: number, type: BiquadFilterType, f0: number, f1: number, q: number, wet: number): void {
+  const ctx = live(e);
+  if (!ctx) return;
+  const t = ctx.currentTime + delay;
+  noiseBurst(ctx, e.sfxBus, e.white, t, dur, level, type, f0, f1, q);
+  if (wet > 0) noiseBurst(ctx, e.sfxWet, e.white, t, dur, level * wet, type, f0, f1, q);
+}
+
+/** `size` 0..1: from slipping under to a dive from a height. */
+export function splash(e: AudioEngine, size: number): void {
+  burst(e, 0, 0.35 + size * 0.5, 0.5 * size, 'lowpass', 3200, 320, 0.8, 0.8);
+  burst(e, 0.05, 0.5 + size * 0.7, 0.16 * size, 'bandpass', 1800, 4200, 1.2, 0.8);
+}
+
+export function stroke(e: AudioEngine, under: boolean): void {
+  burst(e, 0, under ? 0.8 : 0.55, under ? 0.1 : 0.07, 'bandpass', under ? 260 : 700, under ? 520 : 1500, 1.4, 0.6);
+}
+
+export function footstep(e: AudioEngine, hard: boolean): void {
+  const v = 0.8 + Math.random() * 0.4;
+  burst(e, 0, 0.09, 0.2 * v, 'lowpass', (hard ? 900 : 480) * v, 120, 1, hard ? 0.5 : 0.15);
+  if (hard) burst(e, 0.015, 0.05, 0.03 * v, 'bandpass', 2600, 1800, 2, 0.5);
+}
+
+/** Dry hinges (stick-slip saw through resonances), then a latch click or a slam. */
+export function door(e: AudioEngine, opening: boolean): void {
+  const ctx = live(e);
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  burst(e, 0, 0.07, 0.25, 'bandpass', 1900, 900, 3, 0.5);
+  const dur = opening ? 0.8 : 0.5;
+  const osc = ctx.createOscillator();
+  osc.type = 'sawtooth';
+  for (let k = 0; k < dur; k += 0.06) osc.frequency.setValueAtTime(34 + Math.random() * 30 + k * 25, t + 0.08 + k);
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = 700 + Math.random() * 500;
+  bp.Q.value = 7;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t + 0.08);
+  g.gain.linearRampToValueAtTime(0.28, t + 0.2);
+  g.gain.linearRampToValueAtTime(0, t + 0.08 + dur);
+  osc.connect(bp).connect(g);
+  g.connect(e.sfxBus);
+  g.connect(e.sfxWet);
+  osc.start(t + 0.08);
+  osc.stop(t + 0.1 + dur);
+  osc.onended = () => { osc.disconnect(); bp.disconnect(); g.disconnect(); };
+  if (!opening) burst(e, 0.5, 0.22, 0.6, 'lowpass', 500, 70, 1, 0.8);
+}

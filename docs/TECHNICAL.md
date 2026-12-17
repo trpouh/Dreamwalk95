@@ -1,0 +1,169 @@
+# Dreamwalk 95: technical notes
+
+How the game is built and how to extend it. For playing it, see the
+[README](../README.md).
+
+## Project layout
+
+```
+src/
+  main.ts              entry: renderer, state machine (menu/play/pause), frame loop
+  core/
+    init.ts            disables colour management; INTERNAL_HEIGHT
+    retro.ts           render target + upscale pass: the classic path (pixelation,
+                       PS1 snap/dither, grain, fringe, vignette) and the combined
+                       CRT/VHS path; per-scene PostFX
+    player.ts          first-person controller over an abstract PlayerWorld;
+                       swims wherever the world reports a `waterLevel`
+    boxWorld.ts        collision world of boxes: floors, walls, ceilings, doors
+    input.ts           shared keyboard / pointer-lock mouse state
+    settings.ts        persisted user settings + change listeners
+    noise.ts           seeded RNG, value noise, fBm
+  scenes/
+    types.ts           SceneDef / GameScene / SceneContext interfaces
+    index.ts           the scene registry (SCENES list)
+    shared/            kit for the architectural scenes: Builder (world-space
+                       UVs, lamps baked into vertex colours), water (mirror,
+                       caustics, underwater fog), streaked sky, particles
+    rooftop/           roof, stairwell, storeys, furniture, doors
+    afterlife/         flooded arcades and lagoon
+    lostwater/         temple lake
+    graveyard/         the original moonlit graveyard
+    cloudkeys/         keycaps (instanced, floating-route generator), the glass
+                       hand (hand.ts: rig, camera-relative framing, press
+                       animation, glass shader), sky and procedural puffy +
+                       wispy clouds
+  audio/
+    engine.ts          AudioContext, buses, shared reverb, crossfading, volumes
+    synth.ts           voices (FM, pads, bells, noise) and effects (chorus,
+                       tape delay, generated reverb IR), voice limiter
+    sfx.ts             splashes, strokes, footsteps, doors
+    sequencer.ts       look-ahead 16th-note scheduler
+    theory.ts          chord qualities, voicing, quantizing to chord tones
+    titles.ts          random track-name generators
+    presets/           soundtrack presets: vaporwave (menu, Cloud Keys, water scenes),
+                       darkAmbient (graveyard, incl. wind, owls, crows, creaks,
+                       carillon), rooftop, common PieceBase
+  ui/                  menu, pause, settings, transitions,
+                       now-playing label, styles.css
+```
+
+## The glass hand
+
+- **Model (`scenes/cloudkeys/handRig.ts`):** the WebXR Input Profiles
+  "generic-hand" (MIT), loaded from `public/models/hand-right.glb`.
+  - Its 25 WebXR joints are re-parented into finger chains at load time, so
+    the rest and press poses are set with joint rotations: about 30° / 45° /
+    20° of curl, the pinky curled more, the index reaching lowest, and the
+    thumb tucked under the palm.
+  - The model is normalised so the wrist is the origin, the fingers point
+    along -Z, the back of the hand is +Y and the palm length is 1.
+  - Its material is replaced with the glass shader, which is skinning-aware
+    and uses a depth pre-pass. The cut wrist fades out.
+  - The file is the original, uncompressed glTF (94 KB). Meshopt
+    quantisation broke this skinned mesh, and the file is already tiny.
+  - To use another rigged model, change `MODEL_URL` and the `JOINTS` name map.
+- **Behaviour (`scenes/cloudkeys/hand.ts`):**
+  - The whole rig is only ever moved, rotated and uniformly scaled.
+  - Each frame its position is solved from the pose, so the index fingertip
+    joint lands exactly on the key's top face.
+  - During a press its on-screen height is measured from the joints and its
+    scale is adjusted to cover about 40% of the screen height.
+  - It only presses keys 10–15 m away inside the central 60% of the view.
+  - The clouds draw first and never write depth (renderOrder 1), and the
+    hand draws after them (50/51). Closer keys still hide the hand.
+- **Viewer:** J or `?debug=hand` shows the hand alone on grey, with orbit
+  controls, a rest → press slider and top / side / 3/4-back presets.
+
+## The CRT/VHS look
+
+Cloud Keys and the two water scenes set `crt: true` in their `PostFX`. The upscale shader
+(`core/retro.ts`) then runs a single combined pass whose strength comes from
+the TV effect setting. The pass applies, in order:
+
+1. Slight barrel curvature with rounded, darker corners.
+2. A faint jitter band rolling up the screen, the odd wobbling line, and a
+   head-switching noise strip at the bottom.
+3. Composite-style colour bleed: the image is split into luma and chroma
+   (YIQ), and only the chroma is smeared to the right.
+4. Softness and a halo around bright areas.
+5. Slightly desaturated highlights.
+6. Scanlines sized to the screen height.
+7. Animated luma grain, plus colour noise in the shadows.
+8. A 1–2% brightness flicker and a strong vignette.
+
+The graveyard keeps the classic path: pixelation, the optional PS1 mode and
+its original vignette.
+
+## How the music works
+
+- **Engine** (`audio/engine.ts`): each piece writes into its own `Channel`, a
+  dry and a reverb-send gain pair. A scene change creates the new piece and
+  crossfades the two channels over 3 s. Music and SFX volume scale both the
+  dry bus and the reverb send. The context starts on the first click, as
+  browsers require.
+- **Sequencer** (`audio/sequencer.ts`): a 25 ms JS timer schedules every
+  16th note due in the next ~0.2 s on the sample-accurate audio clock, so
+  timing never jitters.
+- **Vaporwave preset**:
+  - Pads are detuned saw and square oscillators through an LFO-swept
+    low-pass filter and a chorus.
+  - A 2-operator FM e-piano or bell plays sparse random-walk arpeggios.
+  - A sub-bass sine follows the chord roots.
+  - Chords (maj7, min9, add9, sus2…) come from hand-written progressions,
+    with random substitutions, and change every 2–4 bars.
+  - Every 24–40 bars the piece changes key, tempo and title.
+  - Tape character comes from a slow detune wobble on all oscillators, a
+    muffled top end and a vinyl crackle loop.
+  - Key presses are quantized to the current chord.
+- **Dark ambient preset**:
+  - A D drone sits under minor and diminished pads that change every 14–26 s.
+  - Distant bells and wind play throughout, with owl and crow calls and
+    creaks now and then.
+  - Every few minutes a far-off carillon plays "Sons de Carrilhões".
+
+## Add a new scene
+
+1. Create `src/scenes/<name>/index.ts` exporting a `SceneDef`:
+   ```ts
+   export const myScene: SceneDef = {
+     id: 'myscene', name: 'My Scene', mood: 'One line, shown as a tooltip.',
+     create(ctx) {
+       const scene = new THREE.Scene();
+       const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 500);
+       const player = new Player(camera, { groundHeight: () => 0, resolve: () => {} });
+       return {
+         scene, camera, player,
+         post: { grain: 0, fringe: 0, vignette: 0.45, tv: 0 },   // or { ..., pixelate: false, crt: true } for the TV look
+         music: 'cloudKeys',                                        // any preset id
+         enter() { player.spawn(new THREE.Vector3(0, 0, 5), new THREE.Vector3(0, 0, 0)); },
+         update(dt, time, active) { player.update(dt, active); },
+       };
+     },
+   };
+   ```
+2. Add it to the `SCENES` list in `src/scenes/index.ts`. The menu,
+   its live preview and music switching pick it up automatically.
+
+## Add a new soundtrack preset
+
+- **A variation of the vaporwave generator:** make a new `VaporOptions`
+  object (tempo range, progressions, keys, arp density, crackle…) and
+  register `vaporwave(MY_OPTIONS)` in `src/audio/presets/index.ts`.
+- **Something new:** write a class extending `PieceBase`
+  (`audio/presets/common.ts`) and route audio into `this.ch.dry` and
+  `this.ch.wet`. Use `this.later()` for timers, or a `Sequencer` for
+  grid-based music, and `keep()` for long-lived nodes so they are cleaned up.
+  Call `this.engine.onNowPlaying(title)` when the piece starts. Optionally,
+  implement `trigger(event, data)` to react to scene events. Then register
+  a factory in `PRESETS` and use its id as a scene's `music`.
+
+## Debugging
+
+- **H** (Cloud Keys): the glass hand presses the nearest visible key now.
+- **J**, or `?debug=hand` in the address: the glass hand alone, with orbit
+  controls and a pose slider.
+
+`window.__game` exposes the built scenes, the renderer, the audio engine,
+`current` (with `current.debug` for Cloud Keys internals), `state`, and
+the menu functions (`openPause()`, `openMenu()`, `openSettings()`).

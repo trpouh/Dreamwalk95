@@ -1,0 +1,393 @@
+import * as THREE from 'three';
+import { INTERNAL_HEIGHT } from './init';
+
+/**
+ * Retro post-processing:
+ *  - the scene is rendered into a tiny render target (~480×270, width follows
+ *    the window aspect) and blown up to the canvas with nearest filtering;
+ *  - optional "PS1 mode": vertices snap to a coarse screen grid (injected
+ *    into every material's vertex shader) and the upscale pass quantises
+ *    colours to 15-bit with a 4×4 ordered dither;
+ *  - per-scene effects in the upscale pass: film grain, chromatic fringe
+ *    (full misregistration or a 1px edge-only fringe), vignette, soft bloom
+ *    and a light 90s-TV layer (animated noise + scanlines). Scenes can also
+ *    opt out of pixelation and render at native resolution;
+ *  - a combined CRT/VHS pass (scenes with `crt: true`, e.g. Cloud Keys) whose strength is the "TV effect" setting.
+ *  - the whole retro treatment can be switched off in Settings, which renders
+ *    at native resolution with no effects.
+ */
+
+/** Post effect strengths a scene asks for (all 0..1, 0 = off). */
+export interface PostFX {
+  grain: number;
+  /** Misregistration-style colour fringe that grows toward the edges. */
+  fringe: number;
+  vignette: number;
+  /** Light 90s-TV layer: animated noise + scanlines. */
+  tv: number;
+  /** Render at low internal resolution with nearest upscale (default true). */
+  pixelate?: boolean;
+  /** Soft blur + glow of bright areas (0 = off). */
+  bloom?: number;
+  /** Barely-there chromatic fringe at the screen edges only, in pixels. */
+  edgeFringe?: number;
+  /**
+   * Use the combined CRT/VHS pass (curvature, colour bleed, scanlines, grain,
+   * VHS band/wobble/strip, flicker, vignette). Its strength comes from the
+   * "TV effect" setting, not from the scene.
+   */
+  crt?: boolean;
+}
+
+/** "TV effect" setting levels (off / low / medium / high) -> shader intensity. */
+export const TV_LEVELS = [0, 0.45, 0.8, 1.2];
+export const DEFAULT_POST: PostFX = { grain: 0, fringe: 0, vignette: 0.45, tv: 0 };
+
+/** Shared uniforms injected into every scene material. */
+const snapUniforms = {
+  uSnap: { value: 0 },
+  uSnapRes: { value: new THREE.Vector2(240, 135) },
+};
+
+/**
+ * Patches a material so its projected vertices can be snapped to a grid.
+ * Materials whose shader has no `project_vertex` chunk (sprites, custom
+ * shaders) are left untouched. Chains any existing onBeforeCompile.
+ */
+export function enableVertexSnap(material: THREE.Material): void {
+  if ((material as { __snap?: boolean }).__snap) return;
+  (material as { __snap?: boolean }).__snap = true;
+  const prev = material.onBeforeCompile.bind(material);
+  material.onBeforeCompile = (shader, renderer) => {
+    prev(shader, renderer);
+    if (!shader.vertexShader.includes('#include <project_vertex>')) return;
+    shader.uniforms.uSnap = snapUniforms.uSnap;
+    shader.uniforms.uSnapRes = snapUniforms.uSnapRes;
+    shader.vertexShader = 'uniform float uSnap;\nuniform vec2 uSnapRes;\n' + shader.vertexShader.replace(
+      '#include <project_vertex>',
+      /* glsl */ `#include <project_vertex>
+      if (uSnap > 0.5) {
+        vec4 sp = gl_Position;
+        vec2 grid = uSnapRes * 0.5;
+        sp.xy = floor(sp.xy / sp.w * grid + 0.5) / grid * sp.w;
+        gl_Position = sp;
+      }`,
+    );
+  };
+}
+
+/** Applies vertex snapping to every mesh material in a scene graph. */
+export function snapScene(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    const m = (o as THREE.Mesh).material;
+    if (!m) return;
+    for (const mat of Array.isArray(m) ? m : [m]) {
+      if (!(mat instanceof THREE.ShaderMaterial)) enableVertexSnap(mat);
+    }
+  });
+}
+
+const blitVert = /* glsl */ `
+  varying vec2 vUv;
+  void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
+`;
+
+const blitFrag = /* glsl */ `
+  uniform sampler2D tScene;
+  uniform vec2 uRes;
+  uniform vec2 uScreen;
+  uniform float uDither;
+  uniform float uGrain, uFringe, uVignette, uTV, uTime, uBloom, uEdgeFringe, uCRT;
+  varying vec2 vUv;
+
+  float bayer4(vec2 p) {
+    int x = int(mod(p.x, 4.0)), y = int(mod(p.y, 4.0));
+    int i = x + y * 4;
+    // 4x4 Bayer matrix, row-major
+    int m[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+    return float(m[i]) / 16.0;
+  }
+  float hash(vec2 p) {
+    p = fract(p * vec2(443.897, 441.423));
+    p += dot(p, p.yx + 19.19);
+    return fract((p.x + p.y) * p.x);
+  }
+
+  /** Two golden-angle rings of taps: slight softness + a glow around bright areas. */
+  vec3 bloom(vec3 c, vec2 uv, float amount) {
+    vec3 near = vec3(0.0), far = vec3(0.0);
+    vec2 asp = vec2(uRes.y / uRes.x, 1.0);
+    for (int i = 0; i < 12; i++) {
+      float a = float(i) * 2.39996;
+      float r = sqrt((float(i) + 0.5) / 12.0);
+      vec2 d = vec2(cos(a), sin(a)) * r * asp;
+      near += texture2D(tScene, uv + d * 0.0035).rgb;
+      far += texture2D(tScene, uv + d * 0.014).rgb;
+    }
+    near /= 12.0; far /= 12.0;
+    c = mix(c, near, 0.35 * amount);
+    return c + (max(near - 0.72, 0.0) * 0.8 + max(far - 0.62, 0.0) * 0.9) * amount;
+  }
+
+  /* ---------------- classic path (graveyard: pixel look, PS1 dither) ---------------- */
+  vec3 classic() {
+    vec2 q = vUv - 0.5;
+    vec2 uv = vUv;
+    // 90s TV: the odd scanline wobbles sideways by a texel
+    if (uTV > 0.0) {
+      float line = floor(vUv.y * uRes.y);
+      float wob = step(0.985, hash(vec2(line, floor(uTime * 24.0))));
+      uv.x += wob * uTV / uRes.x * 1.5;
+    }
+    vec3 c;
+    if (uFringe > 0.0) {
+      // chromatic fringe grows toward the edges, like misregistered print
+      vec2 off = q * dot(q, q) * 4.0 * uFringe / uRes * 6.0 + vec2(uFringe / uRes.x, 0.0);
+      c.r = texture2D(tScene, uv + off).r;
+      c.g = texture2D(tScene, uv).g;
+      c.b = texture2D(tScene, uv - off).b;
+    } else if (uEdgeFringe > 0.0) {
+      // ~1px fringe that only appears toward the edges of the frame
+      float e = smoothstep(0.3, 0.7, length(q));
+      vec2 off = normalize(q + 1e-5) * e * uEdgeFringe / uRes;
+      c.r = texture2D(tScene, uv + off).r;
+      c.g = texture2D(tScene, uv).g;
+      c.b = texture2D(tScene, uv - off).b;
+    } else {
+      c = texture2D(tScene, uv).rgb;
+    }
+    if (uBloom > 0.0) c = bloom(c, uv, uBloom);
+    if (uDither > 0.5) {
+      vec2 px = floor(vUv * uRes);
+      c += (bayer4(px) - 0.5) / 31.0;
+      c = floor(c * 31.0 + 0.5) / 31.0;   // 5 bits per channel
+    }
+    if (uGrain > 0.0) {
+      // static paper grain (fixed per internal pixel) + a little that moves
+      vec2 px = floor(vUv * uRes);
+      float paper = hash(px) - 0.5;
+      float live = hash(px + floor(uTime * 12.0) * 13.7) - 0.5;
+      c += (paper * 0.7 + live * 0.5) * 0.09 * uGrain;
+    }
+    if (uTV > 0.0) {
+      // light analog-TV layer: fine screen-res noise, faint scanlines and a
+      // slow rolling brightness band
+      vec2 sp = gl_FragCoord.xy;
+      float n = hash(sp * 0.37 + fract(uTime * 7.31) * 91.0) - 0.5;
+      float chroma = hash(sp.yx * 0.53 + fract(uTime * 5.7) * 37.0) - 0.5;
+      c += vec3(n + chroma * 0.4, n, n - chroma * 0.4) * 0.07 * uTV;
+      float scan = 0.5 + 0.5 * sin(vUv.y * uRes.y * 3.14159 * 2.0);
+      c *= 1.0 - scan * 0.08 * uTV;
+      float roll = smoothstep(0.0, 0.08, abs(fract(vUv.y * 0.6 + uTime * 0.05) - 0.5));
+      c *= 1.0 - (1.0 - roll) * 0.05 * uTV;
+    }
+    // vignette, like a CRT in a dark room or the edge of a magazine scan
+    c *= 1.0 - dot(q, q) * uVignette * 2.0 * (1.0 + dot(q, q));
+    return c;
+  }
+
+  /* ---------------- CRT / VHS path (one combined pass) ---------------- */
+
+  vec3 rgb2yiq(vec3 c) {
+    return vec3(dot(c, vec3(0.299, 0.587, 0.114)), dot(c, vec3(0.596, -0.274, -0.322)), dot(c, vec3(0.211, -0.523, 0.312)));
+  }
+  vec3 yiq2rgb(vec3 y) {
+    return vec3(y.x + 0.956 * y.y + 0.621 * y.z, y.x - 0.272 * y.y - 0.647 * y.z, y.x - 1.106 * y.y + 1.703 * y.z);
+  }
+
+  vec3 crt() {
+    float I = uCRT;            // 0.45 low / 0.8 medium / 1.2 high
+    float t = uTime;
+    vec2 px = 1.0 / uScreen;
+
+    // screen shape: slight barrel bulge; outside the tube is black
+    vec2 q = vUv - 0.5;
+    q *= 1.0 + dot(q, q) * 0.16 * I;
+    vec2 uv = q + 0.5;
+    float rad = 0.035 + 0.03 * I;                                   // rounded corners
+    vec2 cd = max(abs(q) - (0.5 - rad), 0.0);
+    float mask = 1.0 - smoothstep(rad - 0.006, rad, length(cd));
+
+    // VHS: a faint jitter band rolling slowly up the screen
+    float line = floor(uv.y * uScreen.y * 0.5);
+    float bandY = fract(t * 0.022);
+    float band = smoothstep(0.04, 0.0, abs(uv.y - bandY));
+    float frame = floor(t * 30.0);
+    uv.x += (hash(vec2(line, frame)) - 0.5) * 4.0 * px.x * band * I;
+    // occasional single-line wobble
+    uv.x += step(0.997, hash(vec2(line * 0.37, floor(t * 12.0)))) * (hash(vec2(line, frame)) - 0.5) * 8.0 * px.x * I;
+    // head-switching noise strip along the bottom edge
+    float strip = 1.0 - step(0.012 + 0.006 * I, uv.y);
+    uv.x += strip * (hash(vec2(line, frame)) - 0.5) * 18.0 * px.x * I;
+
+    // composite-video colour bleed: full-detail luma (slightly softened),
+    // chroma (I/Q) smeared to the right by averaging samples to its left
+    float Y = rgb2yiq(texture2D(tScene, uv).rgb).x * 0.5
+      + 0.25 * rgb2yiq(texture2D(tScene, uv + vec2(px.x, 0.0)).rgb).x
+      + 0.25 * rgb2yiq(texture2D(tScene, uv - vec2(px.x, 0.0)).rgb).x;
+    vec2 iq = vec2(0.0);
+    float ws = 0.0;
+    for (int i = 0; i < 7; i++) {
+      float w = 1.0 - float(i) / 7.0;
+      iq += rgb2yiq(texture2D(tScene, uv - vec2(float(i) * (0.8 + 1.2 * I) * px.x, 0.0)).rgb).yz * w;
+      ws += w;
+    }
+    vec3 c = yiq2rgb(vec3(Y, iq / ws));
+
+    // softness + halation around bright areas (the scene's own bloom, plus the TV's)
+    c = bloom(c, uv, max(uBloom, 0.0) + 0.25 * I);
+
+    // the brightest highlights lose a little saturation, like a blooming tube
+    float l = dot(c, vec3(0.299, 0.587, 0.114));
+    c = mix(c, vec3(l), smoothstep(0.65, 1.1, l) * 0.35 * I);
+
+    // scanlines, ~15–25% at medium, sized to the screen height (~1 line per 3 px)
+    float lines = clamp(uScreen.y / 3.0, 180.0, 400.0);
+    float sl = 0.5 + 0.5 * cos(uv.y * lines * 6.28318);
+    float slVar = 0.85 + 0.3 * hash(vec2(floor(uv.y * lines), 7.0));
+    c *= 1.0 - sl * (0.2 - l * 0.06) * I * slVar;
+
+    // grain: coarse animated luma noise + fainter colour noise in the shadows
+    vec2 gp = floor(gl_FragCoord.xy / 1.7);
+    float fr = fract(t * 23.17) * 97.0;
+    c += (hash(gp + fr) - 0.5) * 0.13 * I;
+    vec3 cn = vec3(hash(gp * 1.31 + fr), hash(gp * 1.73 + fr * 1.1), hash(gp * 2.11 + fr * 1.3)) - 0.5;
+    c += cn * 0.07 * I * (1.0 - smoothstep(0.0, 0.45, l));
+    // extra hash inside the rolling band and the bottom strip
+    c += (hash(gp + fr * 1.7) - 0.5) * 0.22 * band * I;
+    c = mix(c, vec3(hash(gp + fr * 2.3)) * 0.8, strip * 0.75 * min(I, 1.0));
+
+    // gentle, slow brightness flicker (1–2%)
+    c *= 1.0 - 0.016 * I * (0.5 + 0.5 * sin(t * 7.0 + sin(t * 1.3) * 3.0));
+
+    // stronger vignette toward darker, rounded corners
+    c *= 1.0 - dot(q, q) * (uVignette * 2.0 + 1.1 * I) * (1.0 + dot(q, q) * 1.5);
+    return max(c, 0.0) * mask;
+  }
+
+  void main() {
+    gl_FragColor = vec4(uCRT > 0.0 ? crt() : classic(), 1.0);
+  }
+`;
+
+export class RetroRenderer {
+  readonly target: THREE.WebGLRenderTarget;
+  private quadScene = new THREE.Scene();
+  private quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  private blit: THREE.ShaderMaterial;
+  private _ps1 = false;
+  private _retro = true;
+  private _tvLevel = 2;
+  private post: PostFX = { ...DEFAULT_POST };
+  private w = 1;
+  private h = 1;
+
+  constructor(private renderer: THREE.WebGLRenderer) {
+    this.target = new THREE.WebGLRenderTarget(480, INTERNAL_HEIGHT, {
+      minFilter: THREE.NearestFilter,
+      magFilter: THREE.NearestFilter,
+      depthBuffer: true,
+    });
+    this.blit = new THREE.ShaderMaterial({
+      vertexShader: blitVert,
+      fragmentShader: blitFrag,
+      uniforms: {
+        tScene: { value: this.target.texture },
+        uRes: { value: new THREE.Vector2(480, INTERNAL_HEIGHT) },
+        uDither: { value: 0 },
+        uGrain: { value: 0 },
+        uFringe: { value: 0 },
+        uVignette: { value: 0.45 },
+        uTV: { value: 0 },
+        uTime: { value: 0 },
+        uBloom: { value: 0 },
+        uEdgeFringe: { value: 0 },
+        uCRT: { value: 0 },
+        uScreen: { value: new THREE.Vector2(1, 1) },
+      },
+      depthTest: false,
+      depthWrite: false,
+    });
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.blit);
+    quad.frustumCulled = false;
+    this.quadScene.add(quad);
+  }
+
+  get ps1(): boolean { return this._ps1; }
+  set ps1(on: boolean) {
+    this._ps1 = on;
+    this.applyUniforms();
+  }
+
+  /** "TV effect" level 0..3 (Settings), used by scenes with `crt: true`. */
+  set tvLevel(level: number) {
+    this._tvLevel = level;
+    this.applyUniforms();
+  }
+
+  /** Pixelation + post effects on/off (Settings). */
+  get retro(): boolean { return this._retro; }
+  set retro(on: boolean) {
+    if (on === this._retro) return;
+    this._retro = on;
+    this.resizeTarget();
+    this.applyUniforms();
+  }
+
+  setPost(fx: PostFX): void {
+    const pix = this.pixelated;
+    this.post = { ...fx };
+    if (this.pixelated !== pix) this.resizeTarget();
+    this.applyUniforms();
+  }
+
+  /** Low-res pixel look: needs both the global setting and the scene's wish. */
+  private get pixelated(): boolean { return this._retro && this.post.pixelate !== false; }
+
+  private applyUniforms(): void {
+    const u = this.blit.uniforms;
+    const r = this._retro;
+    snapUniforms.uSnap.value = this._ps1 && r ? 1 : 0;
+    u.uDither.value = this._ps1 && r ? 1 : 0;
+    u.uGrain.value = r ? this.post.grain : 0;
+    u.uFringe.value = r ? this.post.fringe : 0;
+    u.uTV.value = r ? this.post.tv : 0;
+    u.uVignette.value = r ? this.post.vignette : this.post.vignette * 0.5;
+    u.uBloom.value = r ? this.post.bloom ?? 0 : 0;
+    u.uEdgeFringe.value = r ? this.post.edgeFringe ?? 0 : 0;
+    u.uCRT.value = r && this.post.crt ? TV_LEVELS[this._tvLevel] ?? 0 : 0;
+  }
+
+  /** Resizes the canvas to the window and the internal target to match. */
+  setSize(w: number, h: number, cameras: THREE.PerspectiveCamera[]): void {
+    this.w = w;
+    this.h = h;
+    this.renderer.setSize(w, h, false);
+    this.blit.uniforms.uScreen.value.set(w, h);
+    this.resizeTarget();
+    for (const camera of cameras) {
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+  }
+
+  private resizeTarget(): void {
+    const ih = this.pixelated ? INTERNAL_HEIGHT : Math.min(this.h, 1440);
+    const iw = Math.max(1, Math.round((ih * this.w) / this.h));
+    this.target.setSize(iw, ih);
+    const filter = this.pixelated ? THREE.NearestFilter : THREE.LinearFilter;
+    this.target.texture.minFilter = this.target.texture.magFilter = filter;
+    this.target.texture.needsUpdate = true;
+    this.blit.uniforms.uRes.value.set(iw, ih);
+    // snap to a bit coarser than the internal resolution so the wobble is visible
+    snapUniforms.uSnapRes.value.set(iw * 0.6, ih * 0.6);
+  }
+
+  render(scene: THREE.Scene, camera: THREE.Camera, time = 0): void {
+    this.blit.uniforms.uTime.value = time;
+    this.renderer.setRenderTarget(this.target);
+    this.renderer.render(scene, camera);
+    this.renderer.setRenderTarget(null);
+    this.renderer.render(this.quadScene, this.quadCam);
+  }
+}

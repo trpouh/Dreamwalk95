@@ -1,0 +1,166 @@
+/* 90s CD-ROM / early-web menu look: bevelled grey windows, gradient title
+   bars, chunky buttons. System fonts only — nothing is downloaded. */
+:root {
+  --face: #c3c0d8;
+  --hi: #ffffff;
+  --lo: #4a4566;
+  --dk: #1d1a2e;
+  --bar1: #2a0a8a;
+  --bar2: #d63fa8;
+  --ink: #15122a;
+}
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #07040f;
+  font-family: Tahoma, Verdana, "MS Sans Serif", Geneva, sans-serif;
+  color: var(--ink);
+}
+canvas#game {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+#ui {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  padding: 16px;
+  box-sizing: border-box;
+}
+#ui > * { pointer-events: auto; }
+#ui.hidden { display: none; }
+.loading { color: #cfc8ff; font: bold 16px "Courier New", monospace; letter-spacing: 4px; }
+
+/* ---- title screen ---- */
+.menu {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+  padding: 0 clamp(24px, 7vw, 110px);
+  background: linear-gradient(90deg, rgba(6, 4, 14, 0.72), rgba(6, 4, 14, 0) 62%);
+  overflow: auto;
+}
+.menu h1 { margin: 0 0 28px; font-size: 14px; font-weight: normal; letter-spacing: 1px; color: rgba(255, 255, 255, 0.75); }
+.menu nav { display: flex; flex-direction: column; align-items: flex-start; }
+.menu button { background: none; border: 0; padding: 0; font: inherit; color: #fff; cursor: pointer; text-align: left; }
+.world { font-size: clamp(24px, 4.4vw, 46px) !important; line-height: 1.35 !important; opacity: 0.5; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.5); }
+.world.on { opacity: 1; }
+.links { display: flex; gap: 22px; margin-top: 32px; font-size: 14px; }
+.link { opacity: 0.7; }
+.link:hover { opacity: 1; }
+.world:focus { outline: none; } /* the selected world is already the bright one */
+.link:focus-visible { outline: 1px solid #fff; outline-offset: 4px; opacity: 1; }
+
+/* ---- bevelled window ---- */
+.win {
+  background: var(--face);
+  border: 2px solid;
+  border-color: var(--hi) var(--dk) var(--dk) var(--hi);
+  box-shadow: inset -2px -2px 0 var(--lo), inset 2px 2px 0 #e8e6f6, 6px 6px 0 rgba(0, 0, 0, 0.45);
+  padding: 3px;
+  max-width: min(860px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  box-sizing: border-box;
+}
+.win.small { width: 340px; }
+.titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(90deg, var(--bar1), var(--bar2));
+  color: #fff;
+  font-weight: bold;
+  font-size: 13px;
+  padding: 3px 4px 3px 6px;
+  letter-spacing: 0.5px;
+}
+.titlebar .x {
+  width: 16px; height: 14px; line-height: 12px; text-align: center; font-size: 11px;
+  background: var(--face); color: var(--ink);
+  border: 1px solid; border-color: var(--hi) var(--dk) var(--dk) var(--hi);
+}
+.body { padding: 14px 16px 12px; }
+
+.row { display: flex; gap: 8px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+.btn {
+  min-width: 96px;
+  padding: 5px 14px;
+  background: var(--face);
+  border: 2px solid; border-color: var(--hi) var(--dk) var(--dk) var(--hi);
+  box-shadow: inset -1px -1px 0 var(--lo);
+  font: inherit; font-size: 13px; color: var(--ink);
+  cursor: pointer;
+}
+.btn:active { border-color: var(--dk) var(--hi) var(--hi) var(--dk); box-shadow: inset 1px 1px 0 var(--lo); }
+.btn:focus-visible { outline: 1px dotted var(--ink); outline-offset: -5px; }
+.col { display: flex; flex-direction: column; gap: 8px; }
+.col .btn { width: 100%; }
+
+.keys { font-size: 11px; color: #3c3466; text-align: center; margin-top: 12px; line-height: 1.6; }
+
+/* settings */
+.set { display: grid; grid-template-columns: 1fr 140px 38px; gap: 8px 10px; align-items: center; font-size: 13px; }
+.set input[type=range] { width: 100%; accent-color: #7a1cff; }
+.set .v { text-align: right; font-size: 12px; font-family: "Courier New", monospace; }
+.set label.chk { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; cursor: pointer; }
+
+/* ---- HUD bits ---- */
+#hud {
+  position: fixed; top: 8px; right: 10px;
+  font: 12px "Courier New", monospace; color: rgba(230, 225, 255, 0.6);
+  text-shadow: 1px 1px 0 #000; pointer-events: none;
+}
+#hint {
+  position: fixed; bottom: 14px; left: 0; right: 0; text-align: center;
+  font: bold 13px "Courier New", monospace; color: #fff; letter-spacing: 2px;
+  text-shadow: 1px 1px 0 #000, 0 0 6px rgba(0, 0, 0, 0.6); pointer-events: none;
+}
+#prompt {
+  position: fixed; top: 58%; left: 0; right: 0; text-align: center;
+  font: bold 13px "Courier New", monospace; color: #fff; letter-spacing: 2px;
+  text-shadow: 1px 1px 0 #000; pointer-events: none;
+}
+#nowplaying {
+  position: fixed; left: 10px; bottom: 10px; max-width: calc(100vw - 20px);
+  font: 12px "Courier New", monospace; color: #fff;
+  background: linear-gradient(90deg, rgba(42, 10, 138, 0.85), rgba(214, 63, 168, 0.6));
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  padding: 4px 8px; pointer-events: none;
+  opacity: 0; transform: translateY(6px);
+  transition: opacity 1.2s, transform 1.2s;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  box-sizing: border-box;
+}
+#nowplaying.on { opacity: 1; transform: none; }
+#nowplaying.dim { opacity: 0.4; transform: none; }
+
+/* ---- transitions ---- */
+#fade {
+  position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none;
+  transition: opacity 0.4s linear;
+}
+#fade.on { opacity: 1; }
+#vhs {
+  position: fixed; inset: 0; pointer-events: none; opacity: 0;
+  background-size: 256px 256px;
+  mix-blend-mode: normal;
+}
+#vhs.run { animation: vhs 1s steps(14) forwards; }
+@keyframes vhs {
+  0%   { opacity: 0;    transform: none; filter: none; background-position: 0 0; }
+  15%  { opacity: 0.6;  transform: skewX(-8deg) translateX(-2%); background-position: 30px 90px; }
+  35%  { opacity: 1;    transform: skewX(6deg) scaleY(1.04); background-position: -50px 10px; filter: hue-rotate(90deg); }
+  50%  { opacity: 1;    transform: none; background-position: 70px -40px; }
+  70%  { opacity: 0.85; transform: skewX(-4deg) translateX(3%); background-position: 10px 140px; filter: hue-rotate(-60deg); }
+  100% { opacity: 0;    transform: none; background-position: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #vhs.run { animation-duration: 0.01s; }
+}
