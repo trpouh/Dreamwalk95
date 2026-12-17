@@ -37,11 +37,12 @@ src/
     engine.ts          AudioContext, buses, shared reverb, crossfading, volumes
     synth.ts           voices (FM, pads, bells, noise) and effects (chorus,
                        tape delay, generated reverb IR), voice limiter
+    instruments.ts     drum kit, plucked strings, reed, flute, choir, water drops
     sfx.ts             splashes, strokes, footsteps, doors
     sequencer.ts       look-ahead 16th-note scheduler
     theory.ts          chord qualities, voicing, quantizing to chord tones
     titles.ts          random track-name generators
-    presets/           soundtrack presets: vaporwave (menu, Cloud Keys, water scenes),
+    presets/           soundtrack presets: vaporwave (Cloud Keys, menu), afterlife, lostWater,
                        darkAmbient (graveyard, incl. wind, owls, crows, creaks,
                        carillon), rooftop, common PieceBase
   ui/                  menu, pause, settings, transitions,
@@ -77,9 +78,8 @@ src/
 
 ## The CRT/VHS look
 
-Cloud Keys and the two water scenes set `crt: true` in their `PostFX`. The upscale shader
-(`core/retro.ts`) then runs a single combined pass whose strength comes from
-the TV effect setting. The pass applies, in order:
+The upscale shader (`core/retro.ts`) has a combined CRT/VHS pass that runs
+whenever the scene's **TV effect** setting is above "off". It applies, in order:
 
 1. Slight barrel curvature with rounded, darker corners.
 2. A faint jitter band rolling up the screen, the odd wobbling line, and a
@@ -92,8 +92,16 @@ the TV effect setting. The pass applies, in order:
 7. Animated luma grain, plus colour noise in the shadows.
 8. A 1–2% brightness flicker and a strong vignette.
 
-The graveyard keeps the classic path: pixelation, the optional PS1 mode and
-its original vignette.
+With the TV effect off, scenes use the classic path: the chosen pixel size, the
+optional PS1 mode, grain and a vignette.
+
+## Effect settings per scene
+
+`SceneDef.effects` holds a scene's defaults: `sfx` (volume), `pixels` (0 full
+resolution, 1 720 antialiased lines, 2 big 270-line pixels), `tv` (0 to 3) and
+`retro` (everything on/off). Changes the player makes are stored per scene in
+localStorage. `useSceneEffects()` in `core/settings.ts` switches them when a
+scene is shown.
 
 ## How the music works
 
@@ -116,6 +124,15 @@ its original vignette.
   - Tape character comes from a slow detune wobble on all oscillators, a
     muffled top end and a vinyl crackle loop.
   - Key presses are quantized to the current chord.
+- **Afterlife Resort** (`afterlife.ts`): slowed lounge jazz at 72 bpm with a
+  drum machine, slap bass, electric piano stabs and a written reed tune.
+- **Lost Water Sanctuary** (`lostWater.ts`): a constant 3/4 mallet pattern with
+  choir, round bass, flute tune and water drops; no drums.
+- **Rooftop** (`rooftop.ts`): trip-hop at 78 bpm. Picked guitar
+  (Karplus-Strong), a driven, dusty break, deep bass and tremolo mandolin.
+- These three follow a fixed form of 4-bar sections or 16-bar rounds that
+  bring instruments in and out. Give a new world its own piece rather than new
+  options for an existing one, or they will sound alike.
 - **Dark ambient preset**:
   - A D drone sits under minor and diminished pads that change every 14–26 s.
   - Distant bells and wind play throughout, with owl and crow calls and
@@ -128,13 +145,14 @@ its original vignette.
    ```ts
    export const myScene: SceneDef = {
      id: 'myscene', name: 'My Scene', mood: 'One line, shown as a tooltip.',
+     effects: { pixels: 0, tv: 1 },                             // default effect settings
      create(ctx) {
        const scene = new THREE.Scene();
        const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 500);
        const player = new Player(camera, { groundHeight: () => 0, resolve: () => {} });
        return {
          scene, camera, player,
-         post: { grain: 0, fringe: 0, vignette: 0.45, tv: 0 },   // or { ..., pixelate: false, crt: true } for the TV look
+         post: { grain: 0, fringe: 0, vignette: 0.45, tv: 0 },
          music: 'cloudKeys',                                        // any preset id
          enter() { player.spawn(new THREE.Vector3(0, 0, 5), new THREE.Vector3(0, 0, 0)); },
          update(dt, time, active) { player.update(dt, active); },

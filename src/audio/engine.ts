@@ -41,6 +41,8 @@ export class Channel {
 
 /** A running soundtrack. Created by a preset factory, see presets/index.ts. */
 export interface Piece {
+  /** Output level, to match loudness between pieces (default 1). */
+  readonly level?: number;
   start(): void;
   /** Stop scheduling; release everything after `seconds` (the fade-out time). */
   stop(seconds: number): void;
@@ -168,7 +170,7 @@ export class AudioEngine {
     const ch = new Channel(this.ctx, this.musicBus, this.musicWet);
     const piece = factory(this, ch);
     piece.start();
-    ch.fade(1, old ? CROSSFADE : 1.5);
+    ch.fade(piece.level ?? 1, old ? CROSSFADE : 1.5);
     this.current = { id, piece, ch };
   }
 

@@ -10,9 +10,11 @@ import { INTERNAL_HEIGHT } from './init';
  *    colours to 15-bit with a 4×4 ordered dither;
  *  - per-scene effects in the upscale pass: film grain, chromatic fringe
  *    (full misregistration or a 1px edge-only fringe), vignette, soft bloom
- *    and a light 90s-TV layer (animated noise + scanlines). Scenes can also
- *    opt out of pixelation and render at native resolution;
- *  - a combined CRT/VHS pass (scenes with `crt: true`, e.g. Cloud Keys) whose strength is the "TV effect" setting.
+ *    and a light 90s-TV layer (animated noise + scanlines);
+ *  - three picture sizes ("Pixel size" setting): the tiny pixelated target,
+ *    an antialiased 720-line one that looks like an emulated console, and
+ *    full resolution;
+ *  - a combined CRT/VHS pass whose strength is the "TV effect" setting.
  *  - the whole retro treatment can be switched off in Settings, which renders
  *    at native resolution with no effects.
  */
@@ -25,18 +27,10 @@ export interface PostFX {
   vignette: number;
   /** Light 90s-TV layer: animated noise + scanlines. */
   tv: number;
-  /** Render at low internal resolution with nearest upscale (default true). */
-  pixelate?: boolean;
   /** Soft blur + glow of bright areas (0 = off). */
   bloom?: number;
   /** Barely-there chromatic fringe at the screen edges only, in pixels. */
   edgeFringe?: number;
-  /**
-   * Use the combined CRT/VHS pass (curvature, colour bleed, scanlines, grain,
-   * VHS band/wobble/strip, flicker, vignette). Its strength comes from the
-   * "TV effect" setting, not from the scene.
-   */
-  crt?: boolean;
 }
 
 /** "TV effect" setting levels (off / low / medium / high) -> shader intensity. */
@@ -277,7 +271,8 @@ export class RetroRenderer {
   private blit: THREE.ShaderMaterial;
   private _ps1 = false;
   private _retro = true;
-  private _tvLevel = 2;
+  private _tvLevel = 0;
+  private _pixels = 0;
   private post: PostFX = { ...DEFAULT_POST };
   private w = 1;
   private h = 1;
@@ -319,9 +314,19 @@ export class RetroRenderer {
     this.applyUniforms();
   }
 
-  /** "TV effect" level 0..3 (Settings), used by scenes with `crt: true`. */
+  /** "TV effect" level 0..3 (Settings). */
   set tvLevel(level: number) {
+    if (level === this._tvLevel) return;
     this._tvLevel = level;
+    this.resizeTarget();
+    this.applyUniforms();
+  }
+
+  /** "Pixel size" 0 none, 1 fine, 2 big (Settings). */
+  set pixels(size: number) {
+    if (size === this._pixels) return;
+    this._pixels = size;
+    this.resizeTarget();
     this.applyUniforms();
   }
 
@@ -335,14 +340,11 @@ export class RetroRenderer {
   }
 
   setPost(fx: PostFX): void {
-    const pix = this.pixelated;
     this.post = { ...fx };
-    if (this.pixelated !== pix) this.resizeTarget();
     this.applyUniforms();
   }
 
-  /** Low-res pixel look: needs both the global setting and the scene's wish. */
-  private get pixelated(): boolean { return this._retro && this.post.pixelate !== false; }
+  private get pixelated(): boolean { return this._retro && this._pixels === 2; }
 
   private applyUniforms(): void {
     const u = this.blit.uniforms;
@@ -355,15 +357,13 @@ export class RetroRenderer {
     u.uVignette.value = r ? this.post.vignette : this.post.vignette * 0.5;
     u.uBloom.value = r ? this.post.bloom ?? 0 : 0;
     u.uEdgeFringe.value = r ? this.post.edgeFringe ?? 0 : 0;
-    u.uCRT.value = r && this.post.crt ? TV_LEVELS[this._tvLevel] ?? 0 : 0;
+    u.uCRT.value = r ? TV_LEVELS[this._tvLevel] ?? 0 : 0;
   }
 
   /** Resizes the canvas to the window and the internal target to match. */
   setSize(w: number, h: number, cameras: THREE.PerspectiveCamera[]): void {
     this.w = w;
     this.h = h;
-    this.renderer.setSize(w, h, false);
-    this.blit.uniforms.uScreen.value.set(w, h);
     this.resizeTarget();
     for (const camera of cameras) {
       camera.aspect = w / h;
@@ -372,7 +372,20 @@ export class RetroRenderer {
   }
 
   private resizeTarget(): void {
-    const ih = this.pixelated ? INTERNAL_HEIGHT : Math.min(this.h, 1440);
+    // use the display's real pixels, except for big pixels and the TV pass,
+    // whose scanlines and grain are sized for CSS pixels
+    const tv = this._retro && this._tvLevel > 0;
+    const scale = this.pixelated || tv ? 1 : Math.max(1, Math.min(window.devicePixelRatio || 1, 1600 / this.h));
+    const cw = Math.round(this.w * scale), ch = Math.round(this.h * scale);
+    this.renderer.setSize(cw, ch, false);
+    this.blit.uniforms.uScreen.value.set(cw, ch);
+    const fine = this._retro && this._pixels === 1;
+    const ih = this.pixelated ? INTERNAL_HEIGHT : Math.min(ch, fine ? 720 : 1440);
+    const samples = this.pixelated ? 0 : 4; // jagged edges belong to the big-pixel look only
+    if (this.target.samples !== samples) {
+      this.target.samples = samples;
+      this.target.dispose();
+    }
     const iw = Math.max(1, Math.round((ih * this.w) / this.h));
     this.target.setSize(iw, ih);
     const filter = this.pixelated ? THREE.NearestFilter : THREE.LinearFilter;

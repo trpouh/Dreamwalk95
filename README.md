@@ -1,10 +1,9 @@
 # Dreamwalk 95
 
 Five small, strange places to wander through in your browser, made to look
-and sound like half-remembered 90s games. There are no enemies and no goals:
-walk, swim, open doors, listen.
+and sound like half-remembered 90s games. There are no enemies and no goals.
 
-![The main menu: a list of five worlds, with the selected one playing live behind it](docs/menu.png)
+![Moving through the main menu: each of the five worlds plays live behind the list](docs/menu.gif)
 
 ## Play
 
@@ -45,8 +44,8 @@ repeats exactly.
 | **Esc** | pause, change world, settings |
 
 To climb out of the water, swim against a low edge. Settings has volume, mouse
-sensitivity, inverted look, the strength of the old-TV effect, and a switch to
-turn off all retro effects.
+sensitivity and inverted look for the whole game. Sound effects volume, pixel
+size, the old-TV effect and the retro switch are separate for each world.
 
 ## How it's made
 
@@ -61,6 +60,15 @@ runs. The one exception is the glass hand, an imported model (MIT licence, see
 | `npm run build` | type-check and build into `dist/` |
 | `npm run preview` | serve that build locally |
 
+### Deploying to Cloudflare
+
+The game is a static site; `wrangler.jsonc` tells Cloudflare to serve `dist/`.
+In the Worker's build settings use:
+
+- **Build command:** `npm run build`
+- **Deploy command:** `npx wrangler deploy`
+
+`name` in `wrangler.jsonc` should be the name of your Worker.
+
 [docs/TECHNICAL.md](docs/TECHNICAL.md) covers the code layout, the rendering
 and music systems, debug keys, and how to add a world or a soundtrack.
-# Dreamwalk95

@@ -1,6 +1,8 @@
 import type { PresetFactory } from '../engine';
-import { vaporwave, AFTERLIFE_OPTIONS, CLOUD_KEYS_OPTIONS, LOST_WATER_OPTIONS, MENU_OPTIONS } from './vaporwave';
+import { vaporwave, CLOUD_KEYS_OPTIONS, MENU_OPTIONS } from './vaporwave';
 import { darkAmbient } from './darkAmbient';
+import { afterlife } from './afterlife';
+import { lostWater } from './lostWater';
 import { rooftop } from './rooftop';
 
 /**
@@ -12,8 +14,8 @@ import { rooftop } from './rooftop';
 export const PRESETS: Record<string, PresetFactory> = {
   menu: vaporwave(MENU_OPTIONS),
   cloudKeys: vaporwave(CLOUD_KEYS_OPTIONS),
-  afterlife: vaporwave(AFTERLIFE_OPTIONS),
-  lostWater: vaporwave(LOST_WATER_OPTIONS),
+  afterlife,
+  lostWater,
   darkAmbient,
   rooftop,
 };

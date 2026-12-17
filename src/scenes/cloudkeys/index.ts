@@ -42,6 +42,7 @@ export const cloudKeys: SceneDef = {
   id: 'cloudkeys',
   name: 'Cloud Keys',
   mood: 'Glossy keycaps adrift in an airbrushed ultramarine sky. A glass hand plays along.',
+  effects: { pixels: 0, tv: 2, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene();
     scene.background = CK.fog;
@@ -117,7 +118,7 @@ export const cloudKeys: SceneDef = {
       scene, camera, player,
       hint: 'LAND ON A KEY OR PRESS E TO PLAY IT',
       // smooth, full-res image under the shared CRT/VHS pass (strength set in Settings)
-      post: { grain: 0, fringe: 0, vignette: 0.35, tv: 0, pixelate: false, bloom: 0.45, crt: true },
+      post: { grain: 0, fringe: 0, vignette: 0.35, tv: 0, bloom: 0.45 },
       music: 'cloudKeys',
       debug: { hand, field },
       enter() { respawn(); falling = false; },

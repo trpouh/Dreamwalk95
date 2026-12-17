@@ -44,3 +44,10 @@ const R_B = ['(Unlocked)', '(4 a.m.)', '(Nobody Home)', '', '', '(Memory Card 2)
 export function roofTitle(): string {
   return `${pick(R_A)} ${pick(R_B)}`.trim();
 }
+
+const W_A = ['Sunken', 'Tidal', 'Coral', 'Midnight', 'Lantern', 'Drowned', 'Blue', 'Glass'];
+const W_B = ['Sanctuary', 'Staircase', 'Choir', 'Current', 'Altar', 'Reef', 'Temple', 'Spiral'];
+
+export function waterTitle(): string {
+  return `${pick(W_A)} ${pick(W_B)} ${pick(['水域', '~ Stage 4', '~ Deep Zone', '(Save Point)', ''])}`.trim();
+}

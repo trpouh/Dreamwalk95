@@ -55,6 +55,7 @@ export const lostWater: SceneDef = {
   id: 'lostwater',
   name: 'Lost Water Sanctuary',
   mood: 'A sunken temple in midnight water, lit by orange coral.',
+  effects: { pixels: 0, tv: 1, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene();
     scene.fog = new THREE.FogExp2(FOG, 0.0085);
@@ -253,7 +254,7 @@ export const lostWater: SceneDef = {
     return {
       scene, camera, player,
       hint: 'SWIM WITH WASD  ·  SPACE UP  ·  C DIVE',
-      post: { grain: 0, fringe: 0, vignette: 0.35, tv: 0, pixelate: false, bloom: 0.5, crt: true },
+      post: { grain: 0, fringe: 0, vignette: 0.35, tv: 0, bloom: 0.5 },
       music: 'lostWater',
       debug: { world: boxes },
       enter() { player.spawn(new THREE.Vector3(-4, 0.35, 51.5), new THREE.Vector3(0, 0, 0), 0.06); },

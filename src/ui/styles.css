@@ -106,6 +106,7 @@ canvas#game {
 .keys { font-size: 11px; color: #3c3466; text-align: center; margin-top: 12px; line-height: 1.6; }
 
 /* settings */
+.setHead { margin: 16px 0 10px; padding-top: 12px; border-top: 1px solid var(--lo); font-size: 13px; }
 .set { display: grid; grid-template-columns: 1fr 140px 38px; gap: 8px 10px; align-items: center; font-size: 13px; }
 .set input[type=range] { width: 100%; accent-color: #7a1cff; }
 .set .v { text-align: right; font-size: 12px; font-family: "Courier New", monospace; }

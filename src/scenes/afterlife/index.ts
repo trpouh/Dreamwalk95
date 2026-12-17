@@ -125,6 +125,7 @@ export const afterlife: SceneDef = {
   id: 'afterlife',
   name: 'Afterlife Resort',
   mood: 'A flooded arcade beneath a burning violet sky. The water is warm.',
+  effects: { pixels: 0, tv: 2, sfx: 0.7 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene();
     scene.fog = new THREE.FogExp2(FOG, 0.0085);
@@ -328,7 +329,7 @@ export const afterlife: SceneDef = {
     return {
       scene, camera, player,
       hint: 'SWIM WITH WASD  ·  SPACE UP  ·  C DIVE',
-      post: { grain: 0, fringe: 0, vignette: 0.35, tv: 0, pixelate: false, bloom: 0.55, crt: true },
+      post: { grain: 0, fringe: 0, vignette: 0.35, tv: 0, bloom: 0.55 },
       music: 'afterlife',
       debug: { world },
       enter() { player.spawn(new THREE.Vector3(0, DECK, DOCK + 1.4), new THREE.Vector3(0, 0, -60), 0.06); },

@@ -26,7 +26,7 @@ function figure(x: number, z: number): THREE.Group {
     bake(geo, (_p, n, out) => out.setScalar(0.62 + n.y * 0.2 - n.x * 0.18), new THREE.Color(color));
     g.add(new THREE.Mesh(geo, skin));
   };
-  const limb = (r0: number, r1: number, h: number) => new THREE.CylinderGeometry(r0, r1, h, 6, 2);
+  const limb = (r0: number, r1: number, h: number) => new THREE.CylinderGeometry(r0, r1, h, 12, 3);
   for (const s of [-1, 1]) {
     part(limb(0.1, 0.075, 0.86), s * 0.1, 0.47, 0, 0x3c4660);
     part(new THREE.BoxGeometry(0.11, 0.08, 0.27), s * 0.1, 0.04, -0.05, 0x221c1c);
@@ -35,7 +35,7 @@ function figure(x: number, z: number): THREE.Group {
   }
   part(limb(0.21, 0.17, 0.6).scale(1, 1, 0.62), 0, 1.16, 0, 0x64463a);
   part(limb(0.055, 0.06, 0.12), 0, 1.5, 0, 0x8a6a5c);
-  part(new THREE.SphereGeometry(0.115, 7, 6).scale(0.92, 1.2, 1), 0, 1.65, 0, 0x3a2a24);
+  part(new THREE.SphereGeometry(0.115, 14, 10).scale(0.92, 1.2, 1), 0, 1.65, 0, 0x3a2a24);
   g.position.set(x, 0, z);
   return g;
 }
@@ -44,6 +44,7 @@ export const rooftop: SceneDef = {
   id: 'rooftop',
   name: 'Rooftop',
   mood: 'Snow on a concrete roof. The door to the stairwell is not locked.',
+  effects: { pixels: 1, tv: 0, sfx: 0.9 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene();
     const fog = new THREE.FogExp2(FOG.getHex(), DENSITY);
@@ -78,7 +79,7 @@ export const rooftop: SceneDef = {
     return {
       scene, camera, player,
       hint: 'WASD WALK  ·  E OPEN DOORS',
-      post: { grain: 0.5, fringe: 0, vignette: 0.3, tv: 0 },
+      post: { grain: 0.35, fringe: 0, vignette: 0.3, tv: 0 },
       music: 'rooftop',
       debug: { world, doors },
       enter,

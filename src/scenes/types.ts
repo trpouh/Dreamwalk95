@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { Player } from '../core/player';
 import type { PostFX } from '../core/retro';
+import type { SceneEffects } from '../core/settings';
 import type { AudioEngine } from '../audio/engine';
 
 /** Services a scene can use while it runs. */
@@ -41,5 +42,7 @@ export interface SceneDef {
   name: string;
   /** One-line mood description (tooltip in the menu). */
   mood: string;
+  /** This scene's default effect settings; the player can change them per scene. */
+  effects?: Partial<SceneEffects>;
   create(ctx: SceneContext): GameScene;
 }

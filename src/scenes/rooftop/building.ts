@@ -23,7 +23,7 @@ const PLAN: RoomKind[][] = [
 
 export function buildBuilding(world: BoxWorld): { group: THREE.Group; doors: Doors } {
   const m = buildMaterials();
-  const b = new Builder(world, 1.1);
+  const b = new Builder(world, 0.7);
   /** Lamps only light their own room, so walls block light. */
   const rooms: { r: Room; h: number; lamps: Lamp[]; ambient: number }[] = [];
   const outside: Lamp[] = [];
@@ -122,8 +122,8 @@ export function buildBuilding(world: BoxWorld): { group: THREE.Group; doors: Doo
     b.add(m.rust, beam(tx + s * 1.35, HUT + 0.1, tz - 1.35, tx + s * 1.35, HUT + 1.4, tz + 1.35, 0.06));
   }
   b.box(m.rust, tx - 1.9, HUT + 1.5, tz - 1.9, tx + 1.9, HUT + 1.66, tz + 1.9);
-  b.add(m.tank, new THREE.CylinderGeometry(1.62, 1.75, 4.3, 9, 4).translate(tx, HUT + 3.81, tz));
-  b.add(m.tank, new THREE.CylinderGeometry(0.9, 1.72, 0.7, 9, 1).translate(tx, HUT + 6.3, tz), { tint: 0xc8c0c0 });
+  b.add(m.tank, new THREE.CylinderGeometry(1.62, 1.75, 4.3, 18, 6).translate(tx, HUT + 3.81, tz));
+  b.add(m.tank, new THREE.CylinderGeometry(0.9, 1.72, 0.7, 18, 1).translate(tx, HUT + 6.3, tz), { tint: 0xc8c0c0 });
 
   // clutter: AC units, duct, skylight, aerial
   const ac = (x: number, z: number) => {

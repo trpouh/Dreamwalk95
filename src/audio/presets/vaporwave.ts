@@ -53,6 +53,10 @@ export interface VaporOptions {
   epLevel: number;
   crackle: number;
   title?: string;
+  /** Play the arpeggio on a music box instead of the electric piano. */
+  musicBox?: boolean;
+  /** Sub-bass level (default 0.32). */
+  sub?: number;
 }
 
 export const CLOUD_KEYS_OPTIONS: VaporOptions = {
@@ -67,50 +71,18 @@ export const CLOUD_KEYS_OPTIONS: VaporOptions = {
   crackle: 0.1,
 };
 
-/** Afterlife Resort: slow, warm and a little seasick. */
-export const AFTERLIFE_OPTIONS: VaporOptions = {
-  bpm: [54, 62],
-  progressions: [
-    [C(0, 'maj9'), C(8, 'maj7'), C(5, 'min9'), C(0, 'add9')],
-    [C(5, 'maj9'), C(5, 'min9'), C(0, 'maj7'), C(9, 'min9')],
-    [C(0, 'maj7'), C(3, 'maj7'), C(8, 'maj7'), C(7, 'sus2')],
-  ],
-  keys: [49, 51, 54, 56],
-  barsPerChord: [2, 3],
-  arpDensity: 0.26,
-  trackBars: [24, 36],
-  padLevel: 0.19,
-  epLevel: 0.15,
-  crackle: 0.08,
-};
-
-/** Lost Water Sanctuary: minor, sparse, mostly pads. */
-export const LOST_WATER_OPTIONS: VaporOptions = {
-  bpm: [48, 56],
-  progressions: [
-    [C(0, 'min9'), C(8, 'maj7'), C(3, 'maj9'), C(10, 'sus2')],
-    [C(0, 'min11'), C(5, 'min9'), C(8, 'maj9'), C(0, 'minAdd9')],
-    [C(8, 'maj7'), C(10, 'add9'), C(0, 'min9'), C(0, 'min7')],
-  ],
-  keys: [45, 47, 50, 52],
-  barsPerChord: [3, 4],
-  arpDensity: 0.15,
-  trackBars: [24, 36],
-  padLevel: 0.2,
-  epLevel: 0.15,
-  crackle: 0.04,
-};
-
-/** Menu: one fixed progression, sparse; reads as a short ambient loop. */
+/** Menu: a music box over one fixed progression; reads as a short ambient loop. */
 export const MENU_OPTIONS: VaporOptions = {
   bpm: [64, 64],
   progressions: [[C(0, 'maj9'), C(4, 'min7'), C(9, 'min9'), C(5, 'maj7')]],
   keys: [53],
   barsPerChord: [2, 2],
-  arpDensity: 0.22,
+  arpDensity: 0.5,
   trackBars: null,
-  padLevel: 0.15,
-  epLevel: 0.13,
+  padLevel: 0.035,
+  epLevel: 0.2,
+  musicBox: true,
+  sub: 0.05,
   crackle: 0.14,
   title: 'ＭＡＩＮ　ＭＥＮＵ.wav — 待機中',
 };
@@ -244,7 +216,7 @@ export class VaporPiece extends PieceBase {
     while (sub < 31) sub += 12;
     this.subOsc.frequency.setTargetAtTime(mtof(sub), t, 0.06);
     this.subGain.gain.setTargetAtTime(0.03, Math.max(this.ctx.currentTime, t - 0.25), 0.08);
-    this.subGain.gain.setTargetAtTime(0.32, t + 0.1, 0.6);
+    this.subGain.gain.setTargetAtTime(this.o.sub ?? 0.32, t + 0.1, 0.6);
     // occasionally a soft glassy bell on the chord's top note
     if (Math.random() < 0.35) {
       const top = this.voicing[this.voicing.length - 1] + 12;
@@ -274,8 +246,10 @@ export class VaporPiece extends PieceBase {
     if (this.arpIdx < 0) { this.arpIdx = 1; this.arpDir = 1; }
     const swing = s % 4 === 2 ? sd * 0.18 : 0;
     const vel = this.o.epLevel * rand(0.55, 1);
-    fmNote(this.ctx, this.epIn, t + swing, mtof(tones[this.arpIdx]), vel, {
-      ratio: 1, index: 2.2, sustainIndex: 0.25, decay: 2.6, wobble: this.wobble, limiter: this.limiter,
+    const box = this.o.musicBox;
+    fmNote(this.ctx, this.epIn, t + swing, mtof(tones[this.arpIdx] + (box ? 12 : 0)), vel, {
+      ...(box ? { ratio: 5.4, index: 0.9, sustainIndex: 0.02, decay: 1.7 } : { ratio: 1, index: 2.2, sustainIndex: 0.25, decay: 2.6 }),
+      wobble: this.wobble, limiter: this.limiter,
     });
   }
 

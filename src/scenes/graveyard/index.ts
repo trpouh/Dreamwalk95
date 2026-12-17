@@ -20,6 +20,7 @@ export const graveyard: SceneDef = {
   id: 'graveyard',
   name: 'Graveyard',
   mood: 'A moonlit hilltop of graves, wind in the firs, a bell tower far off.',
+  effects: { pixels: 2, tv: 0, sfx: 0.8 },
   create(): GameScene {
     const scene = new THREE.Scene();
     scene.background = COLORS.fog;

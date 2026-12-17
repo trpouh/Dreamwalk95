@@ -1,8 +1,11 @@
 import { h, win } from './dom';
 import { settings, updateSettings, type Settings } from '../core/settings';
 
-/** Settings window. `onClose` returns to whatever opened it. */
-export function settingsWindow(onClose: () => void, blip: () => void): HTMLDivElement {
+/**
+ * Settings window: what applies everywhere, then the effects of one scene.
+ * `onClose` returns to whatever opened it.
+ */
+export function settingsWindow(sceneName: string, onClose: () => void, blip: () => void): HTMLDivElement {
   const slider = (label: string, key: keyof Settings, min: number, max: number, step: number, fmt: (v: number) => string) => {
     const val = h('span.v', {}, fmt(settings[key] as number));
     const input = h<HTMLInputElement>('input', { type: 'range', min: String(min), max: String(max), step: String(step), 'aria-label': label });
@@ -25,11 +28,15 @@ export function settingsWindow(onClose: () => void, blip: () => void): HTMLDivEl
     h('div.set', {},
       ...slider('Master volume', 'master', 0, 1, 0.01, pct),
       ...slider('Music volume', 'music', 0, 1, 0.01, pct),
-      ...slider('SFX volume', 'sfx', 0, 1, 0.01, pct),
       ...slider('Mouse sensitivity', 'sensitivity', 0.2, 3, 0.05, (v) => v.toFixed(2)),
-      ...slider('TV effect', 'tv', 0, 3, 1, (v) => ['off', 'low', 'med', 'high'][v] ?? ''),
-      check('Pixelation & retro effects', 'retro'),
       check('Invert mouse Y', 'invertY'),
+    ),
+    h('h2.setHead', {}, `Only in ${sceneName}`),
+    h('div.set', {},
+      ...slider('Sound effects', 'sfx', 0, 1, 0.01, pct),
+      ...slider('Pixel size', 'pixels', 0, 2, 1, (v) => ['none', 'fine', 'big'][v] ?? ''),
+      ...slider('TV effect', 'tv', 0, 3, 1, (v) => ['off', 'low', 'med', 'high'][v] ?? ''),
+      check('Retro effects', 'retro'),
     ),
     h('div.row', {}, h('button.btn', { click: () => { blip(); onClose(); } }, 'OK')),
   ], 'small');

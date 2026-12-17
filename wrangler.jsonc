@@ -1,0 +1,8 @@
+{
+  "$schema": "https://unpkg.com/wrangler@latest/config-schema.json",
+  // must match the name of the Worker in the Cloudflare dashboard
+  "name": "dreamwalk95",
+  "compatibility_date": "2026-12-01",
+  // a static site: no server code, just the built files
+  "assets": { "directory": "./dist" }
+}

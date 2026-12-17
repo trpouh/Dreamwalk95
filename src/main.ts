@@ -3,7 +3,7 @@ import './ui/styles.css';
 import * as THREE from 'three';
 import { RetroRenderer } from './core/retro';
 import { installInput, input, requestLock } from './core/input';
-import { settings, onSettingsChange } from './core/settings';
+import { settings, onSettingsChange, useSceneEffects } from './core/settings';
 import { AudioEngine } from './audio/engine';
 import { SCENES } from './scenes';
 import type { GameScene, SceneDef, SceneContext } from './scenes/types';
@@ -110,6 +110,7 @@ function showPreview(def: SceneDef): void {
   preview = def;
   const s = getScene(def);
   if (s !== current) s.enter();
+  useSceneEffects(def.id, def.effects);
   retro.setPost(s.post);
 }
 
@@ -127,8 +128,9 @@ function openMenu(): void {
     },
     settings: () => openSettings(openMenu),
     credits: () => showUI(creditsWindow(openMenu, blip)),
-    resume: current ? () => {
-      retro.setPost(current!.post);
+    resume: playing ? () => {
+      window.clearTimeout(previewTimer);
+      showPreview(playing);
       state = 'pause';
       requestLock(canvas);
     } : undefined,
@@ -137,7 +139,7 @@ function openMenu(): void {
 }
 
 function openSettings(back: () => void): void {
-  showUI(settingsWindow(back, blip));
+  showUI(settingsWindow(preview.name, back, blip));
 }
 
 function openPause(): void {
@@ -162,6 +164,7 @@ function pick(def: SceneDef): void {
     audio.events = true;
     current = s;
     s.enter();
+    useSceneEffects(def.id, def.effects);
     retro.setPost(s.post);
     audio.play(s.music);
     showUI(null);
@@ -203,6 +206,7 @@ onSettingsChange((s) => {
   audio.setVolumes(s);
   retro.retro = s.retro;
   retro.tvLevel = s.tv;
+  retro.pixels = s.pixels;
 });
 
 const resize = () => retro.setSize(window.innerWidth, window.innerHeight, [...built.values()].map((s) => s.camera));
