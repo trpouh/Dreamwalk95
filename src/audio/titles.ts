@@ -51,3 +51,10 @@ const W_B = ['Sanctuary', 'Staircase', 'Choir', 'Current', 'Altar', 'Reef', 'Tem
 export function waterTitle(): string {
   return `${pick(W_A)} ${pick(W_B)} ${pick(['水域', '~ Stage 4', '~ Deep Zone', '(Save Point)', ''])}`.trim();
 }
+
+const A_A = ['Aqua', 'Glass', 'Blue Sky', 'Gloss', 'Bubble', 'Clearwater', 'Skyline', 'Morpho', 'Greenhouse', 'Sunbeam'];
+const A_B = ['Drive', 'Break', 'Horizon', 'Media Center', 'Atrium', 'Transit', 'Photosynthesis', 'Interface', 'Weather'];
+
+export function aeroTitle(): string {
+  return `${pick(A_A)} ${pick(A_B)} ${pick(['(168 bpm)', '(Jungle Mix)', '(Atmospheric Mix)', '2006', 'v7.0', ''])}`.trim();
+}

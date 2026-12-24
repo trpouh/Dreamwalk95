@@ -23,6 +23,8 @@ export interface WaterOptions {
   /** Underwater fog. */
   murk: THREE.ColorRepresentation;
   murkDensity: number;
+  /** Things the mirror leaves out: too costly to draw twice, or unwanted in the reflection. */
+  unmirrored?: THREE.Object3D[];
 }
 
 const time = { value: 0 };
@@ -126,6 +128,15 @@ export class Water {
     this.murk = new THREE.Color(o.murk);
     this.mesh = new Reflector(new THREE.PlaneGeometry(o.size, o.size), { textureWidth: 768, textureHeight: 432, clipBias: 0.002, multisample: 0, shader });
     this.mesh.rotation.x = -Math.PI / 2;
+    if (o.unmirrored) {
+      const hide = o.unmirrored, mirror = this.mesh.onBeforeRender;
+      this.mesh.onBeforeRender = (...args) => {
+        const was = hide.map((h) => h.visible);
+        hide.forEach((h) => { h.visible = false; });
+        mirror.apply(this.mesh, args);
+        hide.forEach((h, i) => { h.visible = was[i]; });
+      };
+    }
     const m = this.mesh.material as THREE.ShaderMaterial;
     m.transparent = true;
     m.side = THREE.DoubleSide;

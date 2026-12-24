@@ -28,6 +28,9 @@ src/
     rooftop/           roof, stairwell, storeys, furniture, doors
     afterlife/         flooded arcades and lagoon
     lostwater/         temple lake
+    aero/              lake park and glass city: polar ground plan (layout.ts),
+                       sky-mirroring glass/enamel/tile shaders, leaf-card foliage,
+                       camera-following grass, bubbles and butterflies
     graveyard/         the original moonlit graveyard
     cloudkeys/         keycaps (instanced, floating-route generator), the glass
                        hand (hand.ts: rig, camera-relative framing, press
@@ -44,7 +47,7 @@ src/
     titles.ts          random track-name generators
     presets/           soundtrack presets: vaporwave (Cloud Keys, menu), afterlife, lostWater,
                        darkAmbient (graveyard, incl. wind, owls, crows, creaks,
-                       carillon), rooftop, common PieceBase
+                       carillon), rooftop, aeroGardens, common PieceBase
   ui/                  menu, pause, settings, transitions,
                        now-playing label, styles.css
 ```
@@ -130,7 +133,12 @@ scene is shown.
   choir, round bass, flute tune and water drops; no drums.
 - **Rooftop** (`rooftop.ts`): trip-hop at 78 bpm. Picked guitar
   (Karplus-Strong), a driven, dusty break, deep bass and tremolo mandolin.
-- These three follow a fixed form of 4-bar sections or 16-bar rounds that
+- **Aero Gardens** (`aeroGardens.ts`): atmospheric jungle at 168 bpm. A two-bar
+  break is rendered once with an `OfflineAudioContext`, then sliced and
+  re-ordered each bar (chops, rolls, pitched and reversed cuts). Sub bass, pads,
+  glassy keys and a flute tune run over 8-bar sections. Popping a bubble plays a
+  note of the current chord.
+- These four follow a fixed form of 4-bar or 8-bar sections or 16-bar rounds that
   bring instruments in and out. Give a new world its own piece rather than new
   options for an existing one, or they will sound alike.
 - **Dark ambient preset**:

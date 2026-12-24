@@ -1,9 +1,9 @@
 # Dreamwalk 95
 
-Five small, strange places to wander through in your browser, made to look
+Six small, strange places to wander through in your browser, made to look
 and sound like half-remembered 90s games. There are no enemies and no goals.
 
-![Moving through the main menu: each of the five worlds plays live behind the list](docs/menu.gif)
+![Moving through the main menu: the worlds play live behind the list](docs/menu.gif)
 
 ## Play
 
@@ -25,6 +25,7 @@ Sound starts with your first click or key press.
 | **Afterlife Resort** | A flooded avenue of arches under a burning violet sky, leading to a lagoon. Swim and dive. |
 | **Lost Water Sanctuary** | A stepped temple in a midnight-blue lake, lit by orange coral. Swim and dive; there is more than one way in. |
 | **Graveyard** | A moonlit hilltop of graves, with wind in the firs and a bell tower far off. |
+| **Aero Gardens** | A round blue lake in a bright green park, with glass towers behind. Swim, walk the shore, and pop the bubbles: they ring in tune. |
 | **Cloud Keys** | Giant keycaps adrift in the sky. Each one plays a note, and a glass hand plays along. |
 
 Each world has its own soundtrack, composed live while you play, so it never

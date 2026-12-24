@@ -1,4 +1,5 @@
 import type { AudioEngine } from './engine';
+import { drop } from './instruments';
 import { noiseBurst } from './synth';
 
 /** One-shot world sounds on the SFX bus: water, doors, footsteps. */
@@ -28,6 +29,14 @@ export function footstep(e: AudioEngine, hard: boolean): void {
   const v = 0.8 + Math.random() * 0.4;
   burst(e, 0, 0.09, 0.2 * v, 'lowpass', (hard ? 900 : 480) * v, 120, 1, hard ? 0.5 : 0.15);
   if (hard) burst(e, 0.015, 0.05, 0.03 * v, 'bandpass', 2600, 1800, 2, 0.5);
+}
+
+/** A soap bubble bursting: a tiny wet tick, lower for bigger bubbles. */
+export function bubblePop(e: AudioEngine, radius: number): void {
+  const ctx = live(e);
+  if (!ctx) return;
+  burst(e, 0, 0.05, 0.22, 'highpass', 2600, 5200, 0.8, 0.4);
+  drop(ctx, e.sfxBus, ctx.currentTime, 0.2 / (0.7 + radius), (Math.random() - 0.5) * 0.5);
 }
 
 /** Dry hinges (stick-slip saw through resonances), then a latch click or a slam. */
