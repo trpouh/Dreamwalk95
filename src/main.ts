@@ -52,12 +52,19 @@ function getScene(def: SceneDef): GameScene {
     s.camera.aspect = window.innerWidth / window.innerHeight;
     s.camera.updateProjectionMatrix();
     built.set(def.id, s);
+    if (s.loading) {
+      const mine = waiting = s;
+      void s.loading.finally(() => { if (waiting === mine) waiting = null; });
+    }
   }
   return s;
 }
+let waiting: GameScene | null = null;
 function buildAhead(): void {
   const next = SCENES.find((d) => !built.has(d.id));
   if (!next) return;
+  // the world on screen comes first
+  if (waiting) { window.setTimeout(buildAhead, 100); return; }
   // never stall a running game: wait until the player is back in a menu
   if (state === 'menu') {
     const s = getScene(next);

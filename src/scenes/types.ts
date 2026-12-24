@@ -26,6 +26,8 @@ export interface GameScene {
   music: string;
   /** Resets the player to the start position. Called each time the scene is entered. */
   enter(): void;
+  /** Settles when a scene that fetches files has everything on screen. */
+  loading?: Promise<unknown>;
   /** Per-frame update. `active` is false while paused / in menus. */
   update(dt: number, time: number, active: boolean): void;
   /** Internals exposed on window.__game.current for console debugging. */

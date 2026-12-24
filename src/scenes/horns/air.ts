@@ -7,8 +7,8 @@ import { COMMON, shared } from './shading';
 
 export function buildSky(): THREE.Mesh {
   const mat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { ...shared },
-    vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    side: THREE.BackSide, depthWrite: false, uniforms: { ...shared },
+    vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.0)).xyww; }',
     fragmentShader: /* glsl */ `
       ${COMMON}
       varying vec3 vD;
@@ -23,7 +23,7 @@ export function buildSky(): THREE.Mesh {
       }`,
   });
   const m = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 24), mat);
-  m.renderOrder = -10;
+  m.renderOrder = 10; // last of the solid things, at the far plane: only fills what is left
   m.frustumCulled = false;
   return m;
 }

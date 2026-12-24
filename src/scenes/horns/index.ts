@@ -6,7 +6,7 @@ import { buildFlares, buildSky, buildSnow } from './air';
 import { Lift } from './lift';
 import { loadStation } from './model';
 import { buildSea } from './sea';
-import { shared } from './shading';
+import { lightFog, shared } from './shading';
 import { StationWorld, snowHeight } from './world';
 import type { GameScene, SceneContext, SceneDef } from '../types';
 
@@ -37,27 +37,38 @@ export const horns: SceneDef = {
     const lift = new Lift(world);
     const doorSolid = world.boxes.add(10.4, 8, -41.2, 10.9, 10.6, -38.8);
 
+    let indoors = false;
     const sky = buildSky(), flares = buildFlares();
     const snow = [buildSnow(6500, 32, 26, 0.85, 5), buildSnow(170, 9, 46, 0.3, 8)];
-    const sea = buildSea(snow);
-    scene.add(sky, sea, flares, ...snow);
+    const sea = buildSea(snow, () => indoors);
+    scene.background = new THREE.Color(0x3c5358);
 
     let lever: THREE.Object3D | null = null, glass: THREE.Object3D[] = [];
     let loaded = false, veil = 1;
-    loadStation().then((s) => {
-      scene.add(s.still);
-      lift.attach(scene, s.lift, s.leaf);
+    const load = async () => {
+      const s = await loadStation();
+      const all = new THREE.Group();
+      all.add(sky, sea, flares, ...snow, s.still);
+      lift.attach(all, s.lift, s.leaf);
       glass = [0, 1].map(() => {
         const g = s.glassleaf.clone();
         g.position.set(DOOR.x, 8, DOOR.z);
-        scene.add(g);
+        all.add(g);
         return g;
       });
       lever = s.lever;
       lever.position.set(LEVER.x, 9.02, LEVER.z);
-      scene.add(lever);
+      all.add(lever);
+      // nothing is shown until its shaders are ready: compiled while on screen, they would freeze the menu
+      await ctx.renderer.compileAsync(all, camera, scene);
+      for (const m of s.maps) {
+        ctx.renderer.initTexture(m);
+        await new Promise((r) => setTimeout(r, 30));
+      }
+      scene.add(all);
       loaded = true;
-    }).catch((e) => console.error('Winter Station failed to load', e));
+    };
+    const loading = load().catch((e) => console.error('Winter Station failed to load', e));
 
     const player = new Player(camera, world, { walk: 4.0, sprint: 7.4, jump: 4.6, smoothSteps: true });
     const machines = new Machines(ctx.audio);
@@ -91,7 +102,7 @@ export const horns: SceneDef = {
     };
 
     return {
-      scene, camera, player,
+      scene, camera, player, loading,
       hint: 'WASD MOVE  ·  E USE  ·  THE LIFT GOES UP INTO THE HORN',
       post: { grain: 0.3, fringe: 0, vignette: 0.3, tv: 0, bloom: 0.55, edgeFringe: 1 },
       music: 'winterStation',
@@ -114,7 +125,7 @@ export const horns: SceneDef = {
       update(dt, t, active) {
         now = t;
         shared.uTime.value = t;
-        if (loaded && veil > 0) veil = Math.max(0, veil - dt / 1.8);
+        if (loaded && veil > 0) veil = Math.max(0, veil - dt / 0.8);
         shared.uVeil.value = ease(veil);
 
         lift.update(dt);
@@ -147,11 +158,13 @@ export const horns: SceneDef = {
           if (blast > BLAST + 10) blast = -1;
         } else if (active && t > nextBlast) sound();
         shared.uRed.value = red;
+        lightFog(camera.position);
         if (lever) lever.rotation.x = blast >= 0 && blast < 2.4 ? 0.75 * Math.sin((Math.min(blast, 2.4) / 2.4) * Math.PI) ** 0.5 : 0;
 
         sky.position.copy(camera.position);
         // the music hears where you are; repeated for pieces that start later
         const w = world.indoors(x, y, z);
+        indoors = w === 1;
         if (active && (w !== where || t - told > 2)) {
           where = w;
           told = t;

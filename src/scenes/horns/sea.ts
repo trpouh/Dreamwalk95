@@ -3,7 +3,7 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { COMMON, shared } from './shading';
 
 /** Black, choppy water that mirrors the station. */
-export function buildSea(unmirrored: THREE.Object3D[]): Reflector {
+export function buildSea(unmirrored: THREE.Object3D[], hidden: () => boolean): Reflector {
   const sea = new Reflector(new THREE.PlaneGeometry(1600, 1600), {
     textureWidth: 1024, textureHeight: 576, clipBias: 0.002, multisample: 0,
     shader: {
@@ -46,7 +46,9 @@ export function buildSea(unmirrored: THREE.Object3D[]): Reflector {
   const m = sea.material as THREE.ShaderMaterial;
   Object.assign(m.uniforms, shared);
   const mirror = sea.onBeforeRender;
+  sea.renderOrder = 2;
   sea.onBeforeRender = (...args) => {
+    if (hidden()) return; // the last image is good enough through a window
     const was = unmirrored.map((o) => o.visible);
     unmirrored.forEach((o) => { o.visible = false; });
     mirror.apply(sea, args);

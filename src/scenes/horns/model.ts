@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { stationMaterial, type LightSource } from './shading';
+import { prepareShading, shared, stationMaterial, type LightSource } from './shading';
 
 /** Loads the station (built by tools/horns) and dresses it in the game's own materials. */
 
@@ -14,11 +14,16 @@ export interface Station {
   leaf: THREE.Object3D;
   glassleaf: THREE.Object3D;
   lever: THREE.Object3D;
+  /** Large textures, to upload one at a time. */
+  maps: THREE.Texture[];
 }
 
 async function lightMap(file: string): Promise<THREE.Texture> {
-  const t = await new THREE.TextureLoader().loadAsync(BASE + file);
+  // decoded off the main thread, unlike TextureLoader's images
+  const image = await new THREE.ImageBitmapLoader().setOptions({ colorSpaceConversion: 'none', premultiplyAlpha: 'none' }).loadAsync(BASE + file);
+  const t = new THREE.Texture(image);
   t.flipY = false;
+  t.needsUpdate = true;
   // smaller mip levels would blend pieces that only happen to be neighbours on the map
   t.generateMipmaps = false;
   t.minFilter = THREE.LinearFilter;
@@ -27,7 +32,7 @@ async function lightMap(file: string): Promise<THREE.Texture> {
 
 export async function loadStation(): Promise<Station> {
   const [gltf, light, snow] = await Promise.all([
-    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${BASE}horns.glb`), lightMap('horns-light.webp'), lightMap('horns-snow.webp'),
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${BASE}horns.glb`), lightMap('horns-light.webp'), lightMap('horns-snow.webp'), prepareShading(),
   ]);
   const sources: Record<string, LightSource> = {
     lm: { map: light }, terrain: { map: snow }, vc: { painted: true },
@@ -49,9 +54,10 @@ export async function loadStation(): Promise<Station> {
     });
     nodes[name] = node;
   }
+  nodes.terrain.traverse((o) => { o.renderOrder = 1; }); // often behind the buildings
   const still = new THREE.Group();
   still.add(nodes.lm, nodes.terrain, nodes.vc, nodes.ice);
   still.updateMatrixWorld(true);
   still.traverse((o) => { o.matrixAutoUpdate = false; });
-  return { still, lift: nodes.lift, leaf: nodes.leaf, glassleaf: nodes.glassleaf, lever: nodes.lever };
+  return { still, lift: nodes.lift, leaf: nodes.leaf, glassleaf: nodes.glassleaf, lever: nodes.lever, maps: [light, snow, shared.uDetail.value!] };
 }

@@ -10,9 +10,15 @@ import plan from './plan.json';
  */
 
 /** Tiling noise: R fine grain, G long vertical runs, B scratches and flakes, A broad clouds. */
-function grime(): THREE.DataTexture {
+async function grime(): Promise<THREE.DataTexture> {
   const n = 512, d = new Uint8Array(n * n * 4), r = rng(4);
+  let since = performance.now();
   for (let y = 0; y < n; y++) {
+    // in slices, so the menu stays smooth meanwhile
+    if (performance.now() - since > 6) {
+      await new Promise((r) => setTimeout(r));
+      since = performance.now();
+    }
     for (let x = 0; x < n; x++) {
       const u = x / n, v = y / n;
       const run = valueNoise(u * 96, v * 3, 5, 96 * 3) * 0.6 + valueNoise(u * 24, v * 2, 6, 24) * 0.4;
@@ -28,9 +34,14 @@ function grime(): THREE.DataTexture {
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.magFilter = THREE.LinearFilter;
   t.generateMipmaps = true;
-  t.anisotropy = 8;
+  t.anisotropy = 4;
   t.needsUpdate = true;
   return t;
+}
+
+/** Must be done before anything here is drawn. */
+export async function prepareShading(): Promise<void> {
+  shared.uDetail.value ??= await grime();
 }
 
 /** Lamps that light up the fog: x, y, z, strength (negative = red, pulsing). */
@@ -46,14 +57,26 @@ export const shared = {
   uRed: { value: 1 },
   uDetail: { value: null as THREE.Texture | null },
   uFogLamps: { value: FOG_LAMPS },
+  /** The colour each lamp adds to the fog, dimmed by its distance from the camera. */
+  uFogColors: { value: FOG_LAMPS.map(() => new THREE.Vector3()) },
   /** 1 hides everything in fog (while the model loads), 0 is the normal air. */
   uVeil: { value: 1 },
 };
+
+/** Per-frame part of the fog glow, so pixels don't have to repeat it. */
+export function lightFog(camera: THREE.Vector3): void {
+  FOG_LAMPS.forEach((l, i) => {
+    const a = Math.exp(-Math.hypot(l.x - camera.x, l.y - camera.y, l.z - camera.z) * 0.006) * 0.045;
+    if (l.w > 0) shared.uFogColors.value[i].set(1, 0.43, 0.13).multiplyScalar(a * l.w);
+    else shared.uFogColors.value[i].set(1, 0.075, 0.045).multiplyScalar(a * -l.w * shared.uRed.value);
+  });
+}
 
 export const COMMON = /* glsl */ `
   uniform float uTime, uRed, uVeil;
   uniform sampler2D uDetail;
   uniform vec4 uFogLamps[${FOG_LAMPS.length}];
+  uniform vec3 uFogColors[${FOG_LAMPS.length}];
   const vec3 WARM = vec3(1.0, 0.43, 0.13);
   const vec3 RED = vec3(1.0, 0.075, 0.045);
   const vec3 SKYLIGHT = vec3(0.60, 0.80, 0.86);
@@ -72,16 +95,16 @@ export const COMMON = /* glsl */ `
   float scatter(vec3 ro, vec3 rd, float t, vec3 lamp) {
     vec3 q = ro - lamp;
     float b = dot(rd, q), s = inversesqrt(max(dot(q, q) - b * b, 0.05));
-    return s * (atan((t + b) * s) - atan(b * s));
+    // atan(p) - atan(q) in one go; the angle between them is always 0..pi
+    float p = (t + b) * s, k = b * s;
+    return s * atan(p - k, 1.0 + p * k);
   }
   vec3 lampGlow(vec3 rd, float t) {
     vec3 c = vec3(0.0);
     for (int i = 0; i < ${FOG_LAMPS.length}; i++) {
-      vec4 l = uFogLamps[i];
-      float a = scatter(cameraPosition, rd, t, l.xyz) * exp(-distance(cameraPosition, l.xyz) * 0.006);
-      c += l.w > 0.0 ? WARM * a * l.w : RED * a * -l.w * uRed;
+      c += uFogColors[i] * scatter(cameraPosition, rd, t, uFogLamps[i].xyz);
     }
-    return c * 0.045;
+    return c;
   }
 
   vec3 addFog(vec3 c, vec3 w) {
@@ -424,7 +447,6 @@ export interface LightSource {
 }
 
 export function stationMaterial(name: string, light: LightSource): THREE.ShaderMaterial {
-  shared.uDetail.value ??= grime();
   const defines: Record<string, string> = light.map ? { MAPPED: '' } : light.painted ? { PAINTED: '' } : {};
   if (name === 'glass') defines.DOUBLE_SIDED = '';
   return new THREE.ShaderMaterial({
