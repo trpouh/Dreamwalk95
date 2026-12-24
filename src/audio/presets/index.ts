@@ -6,6 +6,7 @@ import { lostWater } from './lostWater';
 import { rooftop } from './rooftop';
 import { aeroGardens } from './aeroGardens';
 import { longBaseline } from './longBaseline';
+import { winterStation } from './winterStation';
 
 /**
  * Soundtrack presets by id. A scene names its preset in `GameScene.music`.
@@ -22,4 +23,5 @@ export const PRESETS: Record<string, PresetFactory> = {
   rooftop,
   aeroGardens,
   longBaseline,
+  winterStation,
 };

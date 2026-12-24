@@ -65,3 +65,10 @@ const L_B = ['1420 MHz', '(No Reply)', '(Signal Lost)', '(Tape 7)', 'Drift', '(L
 export function arrayTitle(): string {
   return `${pick(L_A)} ${pick(L_B)}`.trim();
 }
+
+const S_A = ['Winter Station', 'Signal Lamp', 'Black Ice', 'Horn No. 2', 'Night Watch', 'Shore Lead', 'Whiteout', 'Low Visibility', 'The Long Tone', 'Warm Window'];
+const S_B = ['(78° N)', '(No Relief)', '(First Shift)', '(03:40)', '(Log Entry)', '(Generator Room)', ''];
+
+export function stationTitle(): string {
+  return `${pick(S_A)} ${pick(S_B)}`.trim();
+}

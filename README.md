@@ -1,6 +1,6 @@
 # Dreamwalk 95
 
-Seven small, strange places to wander through in your browser, made to look
+Eight small, strange places to wander through in your browser, made to look
 and sound like half-remembered 90s games. There are no enemies and no goals.
 
 ![Moving through the main menu: the worlds play live behind the list](docs/menu.gif)
@@ -28,6 +28,7 @@ Sound starts with your first click or key press.
 | **Aero Gardens** | A round blue lake in a bright green park, with glass towers behind. Swim, walk the shore, and pop the bubbles: they ring in tune. |
 | **Cloud Keys** | Giant keycaps adrift in the sky. Each one plays a note, and a glass hand plays along. |
 | **Salt Array** | Eight colossal orange radio dishes on a white salt plain. Drive the truck from one to the next, climb the stairs inside, and walk around in the bowl. |
+| **Winter Station** | Two giant horns over a black, freezing sea. Climb to the roof, ride the lift up into the big horn, or find the lever that sounds it. |
 
 Each world has its own soundtrack, composed live while you play, so it never
 repeats exactly.
@@ -57,8 +58,9 @@ size, the old-TV effect and the retro switch are separate for each world.
 
 TypeScript, [three.js](https://threejs.org) and the Web Audio API. Textures,
 buildings, music and sound effects are all generated in code when the game
-runs. The one exception is the glass hand, an imported model (MIT licence, see
-[CREDITS.md](CREDITS.md)).
+runs. There are two exceptions: the glass hand is an imported model (MIT licence,
+see [CREDITS.md](CREDITS.md)), and the Winter Station is built and lit ahead of
+time by our own [Blender](https://www.blender.org) scripts in `tools/horns`.
 
 | Command | What it does |
 |---|---|

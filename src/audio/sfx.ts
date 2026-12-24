@@ -88,3 +88,52 @@ export function carDoor(e: AudioEngine): void {
   burst(e, 0, 0.05, 0.2, 'bandpass', 2200, 1200, 2, 0.1);
   burst(e, 0.12, 0.16, 0.7, 'lowpass', 700, 80, 1, 0.2);
 }
+
+/** Dry, cold snow giving way under a boot: a soft thump and a creak of grains. */
+export function snowStep(e: AudioEngine): void {
+  const v = 0.8 + Math.random() * 0.4;
+  burst(e, 0, 0.1, 0.13 * v, 'lowpass', 380 * v, 130, 1, 0.1);
+  burst(e, 0.02, 0.16, 0.085 * v, 'bandpass', 1500 * v, 2700 * v, 1.6, 0.08);
+  burst(e, 0.09, 0.1, 0.04 * v, 'bandpass', 3400 * v, 2300, 2.2, 0.05);
+}
+
+/** The station's horn: about eight seconds of a tone low enough to feel. `pitch` 1 is the big one. */
+export function hornBlast(e: AudioEngine, pitch: number, level: number): void {
+  const ctx = live(e);
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.05, end = t + 7.5, f = 38.9 / pitch;
+  const out = ctx.createGain(), wet = ctx.createGain(), tone = ctx.createBiquadFilter();
+  tone.type = 'lowpass';
+  tone.Q.value = 1.2;
+  // it opens up as the pressure builds, and sags when the air runs out
+  tone.frequency.setValueAtTime(70, t);
+  tone.frequency.exponentialRampToValueAtTime(620, t + 1.4);
+  tone.frequency.setValueAtTime(620, end - 1.8);
+  tone.frequency.exponentialRampToValueAtTime(90, end);
+  out.gain.setValueAtTime(0, t);
+  out.gain.linearRampToValueAtTime(0.42 * level, t + 0.7);
+  out.gain.setValueAtTime(0.42 * level, end - 1.6);
+  out.gain.exponentialRampToValueAtTime(0.0008, end + 0.3);
+  wet.gain.value = 0.9;
+  tone.connect(out).connect(e.sfxBus);
+  out.connect(wet).connect(e.sfxWet);
+  const parts: AudioNode[] = [out, wet, tone];
+  for (const [ratio, v, cents] of [[1, 0.5, 0], [1, 0.4, 7], [2, 0.3, -5], [3.003, 0.2, 4], [1.498, 0.22, -3], [0.5, 0.4, 0]]) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = ratio === 0.5 ? 'sine' : 'sawtooth';
+    o.detune.value = cents;
+    o.frequency.setValueAtTime(f * ratio * 0.93, t);
+    o.frequency.exponentialRampToValueAtTime(f * ratio, t + 0.9);
+    o.frequency.setValueAtTime(f * ratio, end - 1.4);
+    o.frequency.exponentialRampToValueAtTime(f * ratio * 0.9, end + 0.3);
+    g.gain.value = v;
+    o.connect(g).connect(tone);
+    o.start(t);
+    o.stop(end + 0.35);
+    parts.push(o, g);
+    if (parts.length === 5) o.onended = () => parts.forEach((n) => n.disconnect());
+  }
+  // rushing air, in two overlapping parts: the noise buffer is only 4 s long
+  burst(e, 0.1, 3.8, 0.1 * level, 'bandpass', 240, 420, 0.8, 0.6);
+  burst(e, 2.6, 3.8, 0.1 * level, 'bandpass', 420, 260, 0.8, 0.6);
+}

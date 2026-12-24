@@ -48,7 +48,7 @@ export function creditsWindow(close: () => void, blip: () => void): HTMLDivEleme
   const a = (href: string, text: string) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
   return win('About / Credits', [
     h('p', { style: 'margin:0 0 10px;font-size:13px' },
-      'Dreamwalk 95: everything is generated in code at runtime (textures, models, music, sound), except the glass hand.'),
+      'Dreamwalk 95: everything is made in code (textures, models, music, sound), except the glass hand.'),
     h('p', { style: 'margin:0 0 6px;font-size:13px' }, h('b', {}, 'Glass hand model')),
     h('p', { style: 'margin:0 0 10px;font-size:12px;line-height:1.5' },
       '"generic-hand" from ', a('https://github.com/immersive-web/webxr-input-profiles/tree/main/packages/assets/profiles/generic-hand', 'WebXR Input Profiles'),

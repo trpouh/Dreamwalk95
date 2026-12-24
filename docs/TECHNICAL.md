@@ -35,6 +35,9 @@ src/
                        walls, stairs, rails) that both the meshes and the
                        collision (world.ts) are made from; truck.ts has the
                        driving physics and chase camera
+    horns/             Winter Station: loads the model from tools/horns (model.ts),
+                       weathering, window rooms and fog (shading.ts), sea, sky and
+                       snow, collision (world.ts), the lift
     graveyard/         the original moonlit graveyard
     cloudkeys/         keycaps (instanced, floating-route generator), the glass
                        hand (hand.ts: rig, camera-relative framing, press
@@ -52,8 +55,8 @@ src/
     titles.ts          random track-name generators
     presets/           soundtrack presets: vaporwave (Cloud Keys, menu), afterlife, lostWater,
                        darkAmbient (graveyard, incl. wind, owls, crows, creaks,
-                       carillon), rooftop, aeroGardens, longBaseline (Salt Array), common
-                       PieceBase
+                       carillon), rooftop, aeroGardens, longBaseline (Salt Array),
+                       winterStation, common PieceBase
   ui/                  menu, pause, settings, transitions,
                        now-playing label, styles.css
 ```
@@ -115,6 +118,30 @@ optional PS1 mode, grain and a vignette.
 - **Sound indoors:** the scene sends `indoors` to the soundtrack, which closes a
   low-pass filter. The hut's radio sends `tune`.
 
+## Winter Station
+
+- **Built in Blender.** The scripts in `tools/horns` model the station
+  (`station.py`) and the shore (`terrain.py`), bake the light with Cycles and
+  write everything the game loads. Don't edit the outputs by hand:
+  `public/models/horns*` and `src/scenes/horns/plan.json`.
+  - `sh tools/horns/build.sh` rebuilds everything, `draft` does so with rough
+    light, and `geo` only updates shapes and collision, in seconds. It needs
+    Blender 4.2, `cwebp`, and `npx` (for gltfpack).
+  - After changing any shape, run at least `draft`: the light map only fits the
+    model it was baked for. `build.sh` prints an `unwrap` code for the model and
+    the light map, and the two must match.
+- **One picture, three lights.** The light maps hold grey sky in red, warm lamps
+  in green and red beacons in blue, each stored as `sqrt(value / range)`. The
+  shader tints them separately, which is how the beacons can pulse and still
+  light the snow. Thin and huge parts carry the same three values per vertex.
+- **Collision comes from the same scripts.** `plan.json` has the boxes and the
+  snow's heights. The inside of the big horn is computed from its profile.
+- **Colours are linear in these shaders.** `develop()` converts them at the very
+  end, unlike the other worlds, which work in display values throughout.
+- **Windows are traced rooms.** The lit windows ray-trace a small box behind the
+  glass. Only the watch room is real.
+- **Sound:** the scene sends `indoors` as 0 outside, 1 in rooms, 2 in the horn.
+
 ## Effect settings per scene
 
 `SceneDef.effects` holds a scene's defaults: `sfx` (volume), `pixels` (0 full
@@ -155,7 +182,9 @@ scene is shown.
   re-ordered each bar (chops, rolls, pitched and reversed cuts). Sub bass, pads,
   glassy keys and a flute tune run over 8-bar sections. Popping a bubble plays a
   note of the current chord.
-- These four follow a fixed form of 4-bar or 8-bar sections or 16-bar rounds that
+- **Winter Station** (`winterStation.ts`): no beat and no grid. Wind, a low D
+  drone, slow bowed chords and a few felted piano notes, all in free time.
+- Afterlife, Lost Water, Rooftop and Aero Gardens follow a fixed form of 4-bar or 8-bar sections or 16-bar rounds that
   bring instruments in and out. Give a new world its own piece rather than new
   options for an existing one, or they will sound alike.
 - **Dark ambient preset**:

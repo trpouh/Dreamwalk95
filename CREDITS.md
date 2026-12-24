@@ -1,8 +1,9 @@
 # Credits
 
-Everything in Dreamwalk 95 is generated in code at runtime, with one
-exception: the giant glass hand in the Cloud Keys scene is an imported 3D
-model.
+Everything in Dreamwalk 95 is made in code. Nearly all of it is generated at
+runtime; the Winter Station's model and light maps are generated ahead of time by
+this project's own Blender scripts (`tools/horns`). The one thing from elsewhere
+is the giant glass hand in the Cloud Keys scene, an imported 3D model.
 
 ## Hand model: `public/models/hand-right.glb`
 
