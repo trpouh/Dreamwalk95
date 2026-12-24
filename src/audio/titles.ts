@@ -58,3 +58,10 @@ const A_B = ['Drive', 'Break', 'Horizon', 'Media Center', 'Atrium', 'Transit', '
 export function aeroTitle(): string {
   return `${pick(A_A)} ${pick(A_B)} ${pick(['(168 bpm)', '(Jungle Mix)', '(Atmospheric Mix)', '2006', 'v7.0', ''])}`.trim();
 }
+
+const L_A = ['Long Baseline', 'Hydrogen Line', 'Salt Flat', 'Azimuth', 'Carrier Wave', 'Quiet Sun', 'Dish 04', 'Far Field', 'Right Ascension', 'Night Shift'];
+const L_B = ['1420 MHz', '(No Reply)', '(Signal Lost)', '(Tape 7)', 'Drift', '(Listening)', ''];
+
+export function arrayTitle(): string {
+  return `${pick(L_A)} ${pick(L_B)}`.trim();
+}

@@ -18,6 +18,8 @@ export interface PlayerWorld {
   waterLevel?(x: number, z: number): number;
   /** Underside of whatever is above a body at `y` (keeps swimmers below decks). */
   ceiling?(x: number, z: number, y: number): number;
+  /** Walking speed factor at a spot, e.g. below 1 on steep slopes. */
+  pace?(x: number, z: number, feetY: number): number;
 }
 
 export interface PlayerOptions {
@@ -105,7 +107,8 @@ export class Player {
       return;
     }
     // wading slows you down
-    const speed = (sprint ? sprintSpeed : walk) * (1 - 0.5 * THREE.MathUtils.clamp(depth / 1.4, 0, 1));
+    const speed = (sprint ? sprintSpeed : walk) * (1 - 0.5 * THREE.MathUtils.clamp(depth / 1.4, 0, 1))
+      * (this.world.pace?.(this.pos.x, this.pos.z, this.pos.y) ?? 1);
 
     // desired horizontal velocity in world space
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);

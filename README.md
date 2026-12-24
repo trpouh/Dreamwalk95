@@ -1,6 +1,6 @@
 # Dreamwalk 95
 
-Six small, strange places to wander through in your browser, made to look
+Seven small, strange places to wander through in your browser, made to look
 and sound like half-remembered 90s games. There are no enemies and no goals.
 
 ![Moving through the main menu: the worlds play live behind the list](docs/menu.gif)
@@ -27,6 +27,7 @@ Sound starts with your first click or key press.
 | **Graveyard** | A moonlit hilltop of graves, with wind in the firs and a bell tower far off. |
 | **Aero Gardens** | A round blue lake in a bright green park, with glass towers behind. Swim, walk the shore, and pop the bubbles: they ring in tune. |
 | **Cloud Keys** | Giant keycaps adrift in the sky. Each one plays a note, and a glass hand plays along. |
+| **Salt Array** | Eight colossal orange radio dishes on a white salt plain. Drive the truck from one to the next, climb the stairs inside, and walk around in the bowl. |
 
 Each world has its own soundtrack, composed live while you play, so it never
 repeats exactly.
@@ -42,7 +43,8 @@ or share the page while you're in a world and the link opens straight into it.
 | **Shift** | go faster |
 | **Space** | jump, or swim up (no jumping on the Rooftop) |
 | **C** | dive |
-| **E** | open or close a door; press a key in Cloud Keys |
+| In the truck | **W A S D** drive, **Shift** faster, **Space** handbrake, mouse looks around |
+| **E** | open or close a door; get in or out of the truck; press a key in Cloud Keys |
 | **M** | mute |
 | **P** | PS1 mode: wobbly vertices and dithered colours |
 | **Esc** | pause, change world, settings |

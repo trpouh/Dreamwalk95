@@ -1,6 +1,6 @@
 import type { AudioEngine } from './engine';
 import { drop } from './instruments';
-import { noiseBurst } from './synth';
+import { fmNote, noiseBurst } from './synth';
 
 /** One-shot world sounds on the SFX bus: water, doors, footsteps. */
 
@@ -64,4 +64,27 @@ export function door(e: AudioEngine, opening: boolean): void {
   osc.stop(t + 0.1 + dur);
   osc.onended = () => { osc.disconnect(); bp.disconnect(); g.disconnect(); };
   if (!opening) burst(e, 0.5, 0.22, 0.6, 'lowpass', 500, 70, 1, 0.8);
+}
+
+/** A step on a huge sheet of metal: a thud, and the plate ringing after it. */
+export function plateStep(e: AudioEngine): void {
+  const ctx = live(e);
+  if (!ctx) return;
+  footstep(e, true);
+  const f = 120 + Math.random() * 50;
+  fmNote(ctx, e.sfxWet, ctx.currentTime, f, 0.16, { ratio: 2.76, index: 1.1, sustainIndex: 0.1, decay: 1.1 });
+  fmNote(ctx, e.sfxBus, ctx.currentTime, f, 0.05, { ratio: 2.76, index: 1.1, sustainIndex: 0.1, decay: 0.5 });
+}
+
+/** Heavy sliding door on a rail, ending in a clunk. */
+export function slide(e: AudioEngine, seconds: number): void {
+  burst(e, 0, seconds, 0.4, 'bandpass', 260, 420, 2.5, 0.8);
+  burst(e, 0, seconds, 0.07, 'bandpass', 1700, 2300, 5, 0.8);
+  burst(e, seconds * 0.9, 0.3, 0.7, 'lowpass', 420, 60, 1, 0.9);
+}
+
+/** Car door. */
+export function carDoor(e: AudioEngine): void {
+  burst(e, 0, 0.05, 0.2, 'bandpass', 2200, 1200, 2, 0.1);
+  burst(e, 0.12, 0.16, 0.7, 'lowpass', 700, 80, 1, 0.2);
 }

@@ -31,6 +31,10 @@ src/
     aero/              lake park and glass city: polar ground plan (layout.ts),
                        sky-mirroring glass/enamel/tile shaders, leaf-card foliage,
                        camera-following grass, bubbles and butterflies
+    antenna/           Salt Array: layout.ts holds the shape of a dish (bowl height,
+                       walls, stairs, rails) that both the meshes and the
+                       collision (world.ts) are made from; truck.ts has the
+                       driving physics and chase camera
     graveyard/         the original moonlit graveyard
     cloudkeys/         keycaps (instanced, floating-route generator), the glass
                        hand (hand.ts: rig, camera-relative framing, press
@@ -42,12 +46,14 @@ src/
                        tape delay, generated reverb IR), voice limiter
     instruments.ts     drum kit, plucked strings, reed, flute, choir, water drops
     sfx.ts             splashes, strokes, footsteps, doors
+    machines.ts        continuous sounds: truck engine, receiver hum
     sequencer.ts       look-ahead 16th-note scheduler
     theory.ts          chord qualities, voicing, quantizing to chord tones
     titles.ts          random track-name generators
     presets/           soundtrack presets: vaporwave (Cloud Keys, menu), afterlife, lostWater,
                        darkAmbient (graveyard, incl. wind, owls, crows, creaks,
-                       carillon), rooftop, aeroGardens, common PieceBase
+                       carillon), rooftop, aeroGardens, longBaseline (Salt Array), common
+                       PieceBase
   ui/                  menu, pause, settings, transitions,
                        now-playing label, styles.css
 ```
@@ -97,6 +103,17 @@ whenever the scene's **TV effect** setting is above "off". It applies, in order:
 
 With the TV effect off, scenes use the classic path: the chosen pixel size, the
 optional PS1 mode, grain and a vignette.
+
+## Salt Array
+
+- **One interior for eight dishes.** `AntennaWorld` moves every point into the
+  nearest dish's own frame before testing it, and the interior model is moved
+  to that dish too. To add a dish, add a line to `DISHES` in `layout.ts`.
+- **Shadows are computed, not rendered.** `sunlit()` marches towards the sun.
+  It is baked into the vertex colours and into a mask for the ground shader.
+  The truck and hut shadows are ray-box tests in that shader.
+- **Sound indoors:** the scene sends `indoors` to the soundtrack, which closes a
+  low-pass filter. The hut's radio sends `tune`.
 
 ## Effect settings per scene
 
