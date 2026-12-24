@@ -150,14 +150,35 @@ function openPause(): void {
     resume: () => requestLock(canvas),
     change: openMenu,
     settings: () => openSettings(openPause),
-    quit: () => vhsTransition(() => { current = null; audio.play('menu'); openMenu(); }),
+    quit,
   }));
+}
+
+function quit(): void {
+  vhsTransition(() => { current = null; setAddress(null); audio.play('menu'); openMenu(); });
+}
+
+/** The world named in the address (#aero), if any. */
+function addressed(): SceneDef | undefined {
+  return SCENES.find((d) => d.id === location.hash.slice(1).toLowerCase());
+}
+
+/** Keeps the address and tab title on the current world, so it can be bookmarked. */
+function setAddress(def: SceneDef | null): void {
+  history.replaceState(null, '', def ? `#${def.id}` : location.pathname + location.search);
+  document.title = def ? `${def.name} · Dreamwalk 95` : 'Dreamwalk 95';
 }
 
 function pick(def: SceneDef): void {
   audio.start();
   requestLock(canvas); // must happen inside the click (user gesture)
+  enterWorld(def);
+}
+
+/** Also used without a click (bookmarks): then the first click locks the mouse and starts the sound. */
+function enterWorld(def: SceneDef): void {
   vhsTransition(() => {
+    setAddress(def);
     const s = getScene(def);
     window.clearTimeout(previewTimer);
     preview = def;
@@ -185,6 +206,13 @@ document.addEventListener('pointerlockchange', () => {
   } else if (state === 'play') {
     openPause();
   }
+});
+// address edited, or a bookmark opened in this tab
+window.addEventListener('hashchange', () => {
+  const def = addressed();
+  if (viewer) closeViewer();
+  if (def) enterWorld(def);
+  else if (current) quit();
 });
 canvas.addEventListener('click', () => {
   if (state === 'play' && !input.locked) requestLock(canvas);
@@ -215,7 +243,13 @@ resize();
 
 audio.play('menu'); // queued until the first user gesture starts the AudioContext
 if (new URLSearchParams(location.search).get('debug') === 'hand') openViewer();
-else openMenu();
+else {
+  const def = addressed();
+  if (def) {
+    preview = def; // so the first world isn't built just to be skipped
+    enterWorld(def);
+  } else openMenu();
+}
 window.setTimeout(buildAhead, 600);
 
 /* ---------------- frame loop ---------------- */

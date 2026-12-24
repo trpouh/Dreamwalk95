@@ -31,6 +31,9 @@ Sound starts with your first click or key press.
 Each world has its own soundtrack, composed live while you play, so it never
 repeats exactly.
 
+Each world also has its own address, such as `/#aero` or `/#rooftop`. Bookmark
+or share the page while you're in a world and the link opens straight into it.
+
 ## Controls
 
 | Key | Action |
