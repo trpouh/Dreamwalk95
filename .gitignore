@@ -1,4 +1,4 @@
 node_modules
 dist
-tools/horns/.cache
+tools/*/.cache
 __pycache__

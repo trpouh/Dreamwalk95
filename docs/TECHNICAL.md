@@ -38,6 +38,13 @@ src/
     horns/             Winter Station: loads the model from tools/horns (model.ts),
                        weathering, window rooms and fog (shading.ts), sea, sky and
                        snow, collision (world.ts), the lift
+    hollow/            Mushroom Hollow: hunt.ts has the rules on their own; also
+                       shading, plants, threads, traces, visor and lantern
+    clearing/          The Clearing: the only side-view world. stage.ts (small
+                       render target, layers, light), level.ts (all positions),
+                       walker.ts (physics), fir.ts / scenery.ts / sprites.ts (art)
+    reading/           Reading Room: layout.ts (floor plan), book.ts and poems.ts,
+                       sky.ts (clouds, spheres), shelves, furniture, rocks
     graveyard/         the original moonlit graveyard
     cloudkeys/         keycaps (instanced, floating-route generator), the glass
                        hand (hand.ts: rig, camera-relative framing, press
@@ -56,9 +63,11 @@ src/
     presets/           soundtrack presets: vaporwave (Cloud Keys, menu), afterlife, lostWater,
                        darkAmbient (graveyard, incl. wind, owls, crows, creaks,
                        carillon), rooftop, aeroGardens, longBaseline (Salt Array),
-                       winterStation, common PieceBase
+                       winterStation, hollow, clearing, readingRoom,
+                       common PieceBase
   ui/                  menu, pause, settings, transitions,
-                       now-playing label, styles.css
+                       now-playing label, caption.ts (text a world wants you
+                       to read), styles.css
 ```
 
 ## The glass hand
@@ -142,6 +151,40 @@ optional PS1 mode, grain and a vignette.
   glass. Only the watch room is real.
 - **Sound:** the scene sends `indoors` as 0 outside, 1 in rooms, 2 in the horn.
 
+## Mushroom Hollow
+
+- **Built in Blender 5.2** by `tools/hollow`, which borrows its noise from
+  `tools/horns/kit.py`. `sh tools/hollow/build.sh` rebuilds everything, `draft`
+  is coarser and quick, and `geo` reuses the old light where the vertex counts
+  still match. Don't edit `public/models/hollow.glb` or
+  `src/scenes/hollow/plan.json` by hand.
+- **Placed from a picture.** `plan.py` turns a pixel and a distance into a
+  position, so the opening view keeps its composition.
+- **Light per vertex:** sky, amber lamps and the mycelium's glow in R, G and B,
+  each as `sqrt(value / range)`. The third stays dark until the ending.
+- **The rules are in `hunt.ts`,** without any rendering: attention rises with the
+  lantern and with running, falls when you are still in the dark or on stone, and
+  a full second and a half at the top gets you caught.
+- **Sound:** the scene sends `attention` (0 to 1), `indoors` and `woken`.
+
+## The Clearing
+
+- Drawn at about 320 x 180 with whole-number scaling and one fixed palette
+  (`palette.ts`). All sprites and trees are made in code.
+- The sunbeams in `light.ts` drive both the shader and the boughs, so what looks
+  sunlit is what holds you.
+- The `Player` is only there because `GameScene` needs one; `walker.ts` moves you.
+
+## The Reading Room
+
+- **Clouds:** `sh tools/reading/build.sh` (Blender 5.2, `cwebp`, `npx`) renders each one lit from
+  the left, by the sky, and from the right, into R, G and B. The game mixes them
+  for any hour of the day.
+- **Poems:** each line in `poems.ts` can carry a change of weather. It stays when
+  the book is closed.
+- **Upright towers:** looking up or down shifts the lens instead of tipping the
+  camera (`lens()`), so vertical lines stay vertical.
+
 ## Effect settings per scene
 
 `SceneDef.effects` holds a scene's defaults: `sfx` (volume), `pixels` (0 full
@@ -184,6 +227,12 @@ scene is shown.
   note of the current chord.
 - **Winter Station** (`winterStation.ts`): no beat and no grid. Wind, a low D
   drone, slow bowed chords and a few felted piano notes, all in free time.
+- **Mushroom Hollow** (`hollow.ts`): rain, a low reed and wooden mallets. The tune
+  thins to a pulse as attention rises, and returns in major at the end.
+- **The Clearing** (`clearing.ts`): fingerpicked guitar; music-box, flute and choir
+  join as you climb.
+- **The Reading Room** (`readingRoom.ts`): felt piano and strings. Each line of a
+  poem adds a note to a melody.
 - Afterlife, Lost Water, Rooftop and Aero Gardens follow a fixed form of 4-bar or 8-bar sections or 16-bar rounds that
   bring instruments in and out. Give a new world its own piece rather than new
   options for an existing one, or they will sound alike.

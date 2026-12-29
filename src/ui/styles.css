@@ -165,3 +165,9 @@ canvas#game {
 @media (prefers-reduced-motion: reduce) {
   #vhs.run { animation-duration: 0.01s; }
 }
+#caption {
+  position: fixed; bottom: 15%; left: 50%; transform: translateX(-50%); width: min(620px, 84vw); text-align: center;
+  font: 17px/1.55 "Courier New", monospace; color: #f4efe2; text-shadow: 0 1px 2px #000, 0 0 14px rgba(0, 0, 0, 0.9);
+  opacity: 0; transition: opacity 0.7s; pointer-events: none;
+}
+#caption.on { opacity: 1; }

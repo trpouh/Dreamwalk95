@@ -7,6 +7,9 @@ import { rooftop } from './rooftop';
 import { aeroGardens } from './aeroGardens';
 import { longBaseline } from './longBaseline';
 import { winterStation } from './winterStation';
+import { hollow } from './hollow';
+import { readingRoom } from './readingRoom';
+import { clearing } from './clearing';
 
 /**
  * Soundtrack presets by id. A scene names its preset in `GameScene.music`.
@@ -24,4 +27,7 @@ export const PRESETS: Record<string, PresetFactory> = {
   aeroGardens,
   longBaseline,
   winterStation,
+  hollow,
+  readingRoom,
+  clearing,
 };

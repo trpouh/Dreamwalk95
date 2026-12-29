@@ -39,7 +39,7 @@ export function pauseWindow(a: { resume(): void; change(): void; settings(): voi
   const b = (label: string, fn: () => void) => h('button.btn', { click: () => { a.blip(); fn(); } }, label);
   return win('Paused', [
     h('div.col', {}, b('Resume', a.resume), b('Change scene', a.change), b('Settings…', a.settings), b('Quit to menu', a.quit)),
-    h('div.keys', {}, 'WASD move · Shift faster · Space jump / swim up · C dive · E doors, keys · M mute · P PS1 mode'),
+    h('div.keys', {}, 'WASD move · Shift faster · Space jump / swim up · C dive · E use · F lantern · S drop / W step in The Clearing · M mute · P PS1 mode'),
   ], 'small');
 }
 

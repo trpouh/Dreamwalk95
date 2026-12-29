@@ -1,7 +1,8 @@
 # Dreamwalk 95
 
-Eight small, strange places to wander through in your browser, made to look
-and sound like half-remembered 90s games. There are no enemies and no goals.
+Eleven small, strange places to wander through in your browser, made to look
+and sound like half-remembered 90s games. Most have no goals,
+and nothing can hurt you for long.
 
 ![Moving through the main menu: the worlds play live behind the list](docs/menu.gif)
 
@@ -29,6 +30,9 @@ Sound starts with your first click or key press.
 | **Cloud Keys** | Giant keycaps adrift in the sky. Each one plays a note, and a glass hand plays along. |
 | **Salt Array** | Eight colossal orange radio dishes on a white salt plain. Drive the truck from one to the next, climb the stairs inside, and walk around in the bowl. |
 | **Winter Station** | Two giant horns over a black, freezing sea. Climb to the roof, ride the lift up into the big horn, or find the lever that sounds it. |
+| **Mushroom Hollow** | A village of giant mushrooms in a wet, foggy forest. Your lantern shows what a lost expedition left behind, and shows you to something else. Stand still in the dark, or on stone, and it loses interest. |
+| **The Clearing** | A side-on climb in pixel art. Wake up in the grass, climb through three rows of firs, and lie down again at the top. Boughs in the sun hold; those in the shade give way slowly. |
+| **The Reading Room** | Your life's work is finished. Close it, find its place on the shelf, then take down a book of poems and sit. The sky follows what you read. |
 
 Each world has its own soundtrack, composed live while you play, so it never
 repeats exactly.
@@ -45,7 +49,10 @@ or share the page while you're in a world and the link opens straight into it.
 | **Space** | jump, or swim up (no jumping on the Rooftop) |
 | **C** | dive |
 | In the truck | **W A S D** drive, **Shift** faster, **Space** handbrake, mouse looks around |
-| **E** | open or close a door; get in or out of the truck; press a key in Cloud Keys |
+| **E** | open or close a door; get in or out of the truck; press a key in Cloud Keys; read, take a book, sit or lie down in the newest three |
+| **F** | lantern on or off in Mushroom Hollow |
+| In The Clearing | **A D** move, **Space** jump (hold for higher), **S** drop through a bough, **W** step between rows of trees where an arrow shows |
+| While reading | **Space** or click for the next line, **A** or right click to go back, **E** to close, **W** to stand up |
 | **M** | mute |
 | **P** | PS1 mode: wobbly vertices and dithered colours |
 | **Esc** | pause, change world, settings |
@@ -58,9 +65,10 @@ size, the old-TV effect and the retro switch are separate for each world.
 
 TypeScript, [three.js](https://threejs.org) and the Web Audio API. Textures,
 buildings, music and sound effects are all generated in code when the game
-runs. There are two exceptions: the glass hand is an imported model (MIT licence,
-see [CREDITS.md](CREDITS.md)), and the Winter Station is built and lit ahead of
-time by our own [Blender](https://www.blender.org) scripts in `tools/horns`.
+runs. There are two exceptions. The glass hand is an imported model (MIT licence,
+see [CREDITS.md](CREDITS.md)). Winter Station, Mushroom Hollow, and the clouds and
+the reader in the Reading Room are built ahead of time by our own
+[Blender](https://www.blender.org) scripts in `tools/`.
 
 | Command | What it does |
 |---|---|
