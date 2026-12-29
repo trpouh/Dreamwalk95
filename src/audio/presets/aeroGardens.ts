@@ -1,5 +1,6 @@
 import type { AudioEngine, Channel } from '../engine';
 import { PieceBase } from './common';
+import { Nature } from '../nature';
 import { Sequencer } from '../sequencer';
 import { flute, hat, kick, snare } from '../instruments';
 import { VoiceLimiter, chorus, fmNote, mtof, noiseBurst, padChord, reverbIR, tapeDelay } from '../synth';
@@ -122,6 +123,7 @@ class AeroPiece extends PieceBase {
   private lead: GainNode;
   private air: GainNode;
   private limiter: VoiceLimiter;
+  private wild: Nature;
   private bells: VoiceLimiter;
   private section = 0;
   private chord: { root: number; q: Quality } = FLOAT[0];
@@ -174,6 +176,7 @@ class AeroPiece extends PieceBase {
     this.air = this.gain(1);
     this.air.connect(this.gain(0.5)).connect(ch.dry);
     this.air.connect(this.gain(0.8)).connect(ch.wet);
+    this.wild = new Nature(this, ch.dry, ch.wet);
   }
 
   start(): void {
@@ -186,6 +189,10 @@ class AeroPiece extends PieceBase {
       this.seq.start();
     });
     this.later(1.5, () => this.bird());
+    this.wild.wind(0.6, 1.1);
+    this.wild.waves(0.09);
+    this.wild.birds(0.06, ['whistle', 'trill', 'warble'], 7);
+    this.wild.bees(0.04);
   }
   protected onStop(): void { this.seq.stop(); }
 

@@ -1,5 +1,6 @@
 import type { AudioEngine, Channel } from '../engine';
 import { PieceBase } from './common';
+import { Nature } from '../nature';
 import { Sequencer } from '../sequencer';
 import { choir, drop, flute, hat } from '../instruments';
 import { VoiceLimiter, fmNote, mtof, tapeDelay } from '../synth';
@@ -39,6 +40,7 @@ class LostWaterPiece extends PieceBase {
   private low: GainNode;
   private air: GainNode;
   private limiter: VoiceLimiter;
+  private wild: Nature;
   private voicing: number[] | undefined;
 
   constructor(engine: AudioEngine, ch: Channel) {
@@ -64,11 +66,16 @@ class LostWaterPiece extends PieceBase {
     this.air = this.gain(1);
     this.air.connect(this.gain(0.5)).connect(ch.dry);
     this.air.connect(this.gain(0.9)).connect(ch.wet);
+    this.wild = new Nature(this, ch.dry, ch.wet);
   }
 
   start(): void {
     this.engine.onNowPlaying(waterTitle());
     this.seq.start();
+    this.wild.wind(0.2, 0.25);
+    this.wild.waves(0.08);
+    this.wild.crickets(0.014, 5);
+    this.wild.frogs(0.05);
   }
   protected onStop(): void { this.seq.stop(); }
 

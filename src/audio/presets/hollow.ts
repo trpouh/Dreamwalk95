@@ -1,46 +1,50 @@
 import type { AudioEngine, Channel } from '../engine';
-import { choir, drop, reed } from '../instruments';
-import { VoiceLimiter, fmNote, lfo, loopSource, mtof, tapeDelay } from '../synth';
+import { choir, drop } from '../instruments';
+import { lfo, loopSource, mtof, swell, tapeDelay } from '../synth';
 import { pick, rand } from '../theory';
 import { PieceBase } from './common';
+import { Nature } from '../nature';
 
 /**
- * Mushroom Hollow: rain on leaves, one low reed answered by another, and
- * wooden mallets with long gaps between them. As the mycelium notices you the
- * tune falls away and a slow pulse is left; once it knows you, everything
- * comes back in major with voices.
+ * Mushroom Hollow: no tune and no beat. A low drone under the moss and long,
+ * dark synth chords that open and close like breath, with rain, wind and small
+ * creatures around them, which go quiet when something is wrong. Now and
+ * then an arpeggio surfaces far away and sinks again. As the mycelium notices
+ * you the chords close up, a grinding half-step rises and a slow thud comes
+ * nearer; once it knows you, the same synths turn warm and voices join.
  */
 
-const E2 = 40;
-/** Semitones above E. */
-const DARK = [0, 2, 3, 5, 7, 8, 10], LIGHT = [0, 2, 4, 6, 7, 9, 11];
-/** Mallet figures as scale steps; null rests. */
-const FIGURES: readonly (readonly (number | null)[])[] = [
-  [0, 4, 7, null, 6, 4], [2, null, 4, 1, null, 0], [7, 6, null, 4, 2, null, 0], [0, null, null, 5, 4], [4, 7, 9, null, 8], [-3, 0, 1, null, 4],
+const E1 = 28;
+/** Chords as semitones above E1, lowest first. The last note of each is the thin one on top. */
+const DARK: readonly (readonly number[])[] = [
+  [12, 19, 27, 30, 43], // Em9
+  [8, 20, 27, 31, 39],  // C over E's sixth: Cmaj7
+  [5, 17, 24, 32, 44],  // Am(maj)
+  [13, 20, 25, 29, 41], // F, a half-step above home
+  [10, 17, 26, 29, 38], // D minor
 ];
-/** Reed calls: [scale step, beats]. */
-const CALLS: readonly (readonly (readonly [number, number])[])[] = [
-  [[0, 2], [1, 1], [4, 4]], [[4, 1.5], [3, 1], [1, 3.5]], [[-3, 2], [0, 4]], [[2, 1], [1, 1], [-1, 1.5], [0, 4]],
-];
+const LIGHT: readonly (readonly number[])[] = [[12, 19, 28, 35, 42], [5, 17, 24, 28, 40], [8, 20, 27, 31, 39], [10, 22, 26, 33, 38]];
 const A = ['Mycelium', 'Under the Caps', 'Six Cups', 'Spore Count', 'The Dark Hour', 'Rain Indoors', 'Lantern Off', 'Slow Neighbour', 'Hyphae', 'Moss Ledger'];
 const B = ['(Day 3)', '(Damp)', '(Field Recording)', '(For Ines)', '(4 m Overnight)', ''];
 
 class HollowPiece extends PieceBase {
   readonly level = 1.05;
-  private limiter: VoiceLimiter;
   private roof: BiquadFilterNode;
   private rain: GainNode;
-  private wood: GainNode;
-  private winds: GainNode;
+  private wild: Nature;
+  private pads: GainNode;
+  private lid: BiquadFilterNode;
+  private arp: GainNode;
+  private dread: GainNode;
   private pulse: GainNode;
   private hall: GainNode;
   private attention = 0;
   private known = false;
+  private chord: readonly number[] = DARK[0];
 
   constructor(engine: AudioEngine, ch: Channel) {
     super(engine, ch);
     const { ctx } = this;
-    this.limiter = new VoiceLimiter(ctx, 14);
     this.hall = this.gain(1);
     this.hall.connect(ch.wet);
 
@@ -53,45 +57,67 @@ class HollowPiece extends PieceBase {
       this.keep(w.osc); this.keep(w.out).connect(g.gain);
     }
 
-    // the ground's own note, barely there
-    const hum = this.gain(0.075);
-    hum.connect(ch.dry);
-    for (const [m, c, v] of [[E2 - 12, 0, 0.8], [E2, 5, 0.4], [E2 - 5, -4, 0.22]]) {
+    this.wild = new Nature(this, this.roof, this.hall);
+
+    // the drone: two saws that beat slowly against each other, almost all of it below hearing the notes
+    const deep = this.filter('lowpass', 150, 1.1), tide = lfo(ctx, 0.031, 55), hum = this.gain(0.15);
+    this.keep(tide.osc); this.keep(tide.out).connect(deep.frequency);
+    deep.connect(hum).connect(ch.dry);
+    hum.connect(this.gain(0.35)).connect(this.hall);
+    for (const [m, cents, v] of [[E1, -4, 0.8], [E1, 5, 0.8], [E1 + 12, 3, 0.4], [E1 + 19, -5, 0.2]]) {
       const o = this.keep(ctx.createOscillator());
+      o.type = 'sawtooth';
       o.frequency.value = mtof(m);
-      o.detune.value = c;
-      o.connect(this.gain(v)).connect(hum);
+      o.detune.value = cents;
+      o.connect(this.gain(v)).connect(deep);
       o.start();
     }
 
-    const echo = tapeDelay(ctx, 0.62, 0.38, 1500), soft = this.filter('lowpass', 2100, 0.5);
+    this.pads = this.gain(1);
+    this.lid = this.filter('lowpass', 1500, 0.5);
+    this.pads.connect(this.lid);
+    this.lid.connect(this.gain(0.5)).connect(ch.dry);
+    this.lid.connect(this.gain(0.9)).connect(this.hall);
+
+    // mostly echo, hardly any of the notes themselves
+    const echo = tapeDelay(ctx, 0.93, 0.6, 1100), far = this.filter('lowpass', 1000, 0.5);
     this.keep(echo.input); this.keep(echo.delay); this.keep(echo.output);
-    this.wood = this.gain(1);
-    this.wood.connect(soft);
-    soft.connect(this.gain(0.6)).connect(ch.dry);
-    soft.connect(this.gain(0.8)).connect(this.hall);
-    soft.connect(echo.input);
-    echo.output.connect(this.gain(0.32)).connect(this.hall);
-    this.winds = this.gain(1);
-    const dark = this.filter('lowpass', 900, 0.6);
-    this.winds.connect(dark);
-    dark.connect(this.gain(0.35)).connect(ch.dry);
-    dark.connect(this.gain(0.9)).connect(this.hall);
+    this.arp = this.gain(1);
+    this.arp.connect(far);
+    far.connect(this.gain(0.16)).connect(ch.dry);
+    far.connect(this.gain(0.6)).connect(this.hall);
+    far.connect(echo.input);
+    echo.output.connect(this.gain(0.6)).connect(this.hall);
+
+    // two notes a half-step apart, silent until it notices you
+    this.dread = this.gain(0);
+    const grind = this.filter('lowpass', 420, 1.5);
+    grind.connect(this.dread);
+    this.dread.connect(ch.dry);
+    this.dread.connect(this.gain(0.6)).connect(this.hall);
+    for (const [m, v] of [[E1 + 12, 0.5], [E1 + 13, 0.45], [E1 + 31, 0.16], [E1 + 30, 0.16]]) {
+      const o = this.keep(ctx.createOscillator());
+      o.type = 'sawtooth';
+      o.frequency.value = mtof(m);
+      o.connect(this.gain(v)).connect(grind);
+      o.start();
+    }
     this.pulse = this.gain(0);
     this.pulse.connect(ch.dry);
   }
 
-  private note(step: number, base: number): number {
-    const s = this.known ? LIGHT : DARK, k = ((step % 7) + 7) % 7;
-    return base + s[k] + 12 * Math.floor(step / 7);
-  }
-
   start(): void {
     this.engine.onNowPlaying(`${pick(A)} ${pick(B)}`.trim());
-    this.later(2.5, () => this.mallets());
-    this.later(9, () => this.call());
+    this.breathe();
+    this.later(rand(22, 34), () => this.surface());
     this.later(1, () => this.beat());
     this.drip();
+    this.wild.wind(0.3, 0.6);
+    // nothing that lives here is quite a cricket
+    this.wild.crickets(0.034, 3, 1900);
+    this.wild.crickets(0.015, 3, 3700);
+    this.wild.frogs(0.05);
+    this.wild.birds(0.026, ['coo'], 24);
     this.later(200, () => this.retitle());
   }
   private retitle(): void {
@@ -103,68 +129,80 @@ class HollowPiece extends PieceBase {
     const now = this.ctx.currentTime, v = data?.v ?? 0;
     if (event === 'attention') {
       this.attention = v;
-      this.wood.gain.setTargetAtTime(Math.max(0.05, 1 - v * 1.25), now, 0.8);
-      this.winds.gain.setTargetAtTime(Math.max(0.12, 1 - v), now, 1);
+      this.lid.frequency.setTargetAtTime((this.known ? 2400 : 1500) * (1 - v) + 260 * v, now, 1.2);
+      this.arp.gain.setTargetAtTime(Math.max(0, 1 - v * 2.2), now, 0.8);
+      this.dread.gain.setTargetAtTime(v > 0.1 ? 0.2 * v ** 1.5 : 0, now, 1.1);
+      // the animals notice before you do
+      this.wild.hush(Math.min(1, v * 3), 0.7);
       this.pulse.gain.setTargetAtTime(v > 0.12 ? v ** 1.3 : 0, now, 0.5);
     } else if (event === 'indoors') {
       this.roof.frequency.setTargetAtTime(v ? 420 : 7000, now, 0.4);
-      this.hall.gain.setTargetAtTime(v > 1 ? 1.7 : 1, now, 0.6);
+      this.hall.gain.setTargetAtTime(v > 1 ? 1.5 : 1, now, 0.6);
     } else if (event === 'woken' && !this.known) {
       this.known = true;
       this.voices();
     } else if (event === 'asleep') this.known = false;
   }
 
-  /** Three hits on a hollow log, faster the nearer it is. */
-  private beat(): void {
-    const t = this.ctx.currentTime + 0.05, a = this.attention;
-    if (a > 0.1) {
-      fmNote(this.ctx, this.pulse, t, mtof(E2 - 12), 0.55, { ratio: 1.5, index: 1.2, sustainIndex: 0.05, decay: 0.5 });
-      fmNote(this.ctx, this.pulse, t + 0.2, mtof(E2 - 13), 0.34, { ratio: 1.5, index: 0.9, sustainIndex: 0.05, decay: 0.42 });
-      if (a > 0.6) fmNote(this.ctx, this.pulse, t, mtof(E2 + 25 + (Math.random() < 0.5 ? 1 : 0)), 0.05 * a, { ratio: 1.41, index: 1.5, sustainIndex: 0.4, decay: 1.6 });
-    }
-    this.later(1.75 - a * 1.05, () => this.beat());
-  }
-
-  private mallets(): void {
-    const beat = rand(0.36, 0.5), base = pick([E2 + 12, E2 + 24, E2 + 24]), up = pick([0, 0, 2, -2]);
-    let t = this.ctx.currentTime + 0.05;
-    for (const s of pick(FIGURES)) {
-      if (s !== null) {
-        const f = mtof(this.note(s + up, base)), v = rand(0.13, 0.22);
-        fmNote(this.ctx, this.wood, t + rand(0, 0.03), f, v, { ratio: 4, index: 0.9, sustainIndex: 0.02, decay: 1.1, limiter: this.limiter });
-        fmNote(this.ctx, this.wood, t, f * 0.5, v * 0.35, { ratio: 1, index: 0.3, sustainIndex: 0.02, decay: 1.5, limiter: this.limiter });
+  /** The next chord comes up while the last one is still going down. */
+  private breathe(): void {
+    const t = this.ctx.currentTime + 0.05, set = this.known ? LIGHT : DARK;
+    this.chord = pick(set.filter((c) => c !== this.chord));
+    const top = this.chord.length - 1, dur = rand(19, 25);
+    this.chord.forEach((n, i) => {
+      if (i === top) {
+        // one thin, high note, not every time
+        if (Math.random() < 0.6) swell(this.ctx, this.hall, t + rand(4, 8), 13, E1 + n + 12, 0.026, { attack: 6, release: 6.5, from: 500, to: 1500, type: 'triangle', spread: 9, pan: rand(-0.6, 0.6) });
+        return;
       }
-      t += beat;
-    }
-    this.later(t - this.ctx.currentTime + (this.known ? rand(1.5, 4) : rand(5, 13)), () => this.mallets());
+      swell(this.ctx, this.pads, t + i * rand(0.4, 1.3), dur, E1 + n, i ? 0.082 : 0.12, { attack: rand(5, 7.5), release: 9, from: 130, to: (this.known ? 1100 : 620) * rand(0.8, 1.25), spread: 8, pan: i ? (i % 2 ? -1 : 1) * rand(0.2, 0.55) : 0 });
+    });
+    this.later(dur - rand(7.5, 9.5), () => this.breathe());
   }
 
-  private call(): void {
-    const beat = rand(0.85, 1.05);
-    let t = this.ctx.currentTime + 0.05, last = 0;
-    const line = pick(CALLS), low = E2 + pick([0, 0, 12]);
-    for (const [s, len] of line) {
-      const m = this.note(s, low);
-      reed(this.ctx, this.winds, t, len * beat * 0.96, m, 0.2, last || m - 2);
-      last = m;
-      t += len * beat;
+  /** The far arpeggio: comes up out of the echo, circles the chord, and is gone. */
+  private surface(): void {
+    if (this.attention < 0.3) {
+      const notes = this.chord.slice(1).map((n) => E1 + 12 + n), order = pick([[0, 1, 2, 3], [0, 2, 1, 3], [3, 2, 1, 0, 1, 2]]), step = rand(0.42, 0.5), n = Math.floor(rand(20, 32));
+      const t = this.ctx.currentTime + 0.1;
+      for (let i = 0; i < n; i++) {
+        const loud = Math.sin(((i + 0.5) / n) * Math.PI) ** 1.5;
+        swell(this.ctx, this.arp, t + i * step, step * 2.1, notes[order[i % order.length] % notes.length], 0.075 * loud, { attack: step * 0.45, release: step * 1.4, from: 260, to: 380 + 620 * loud, spread: 5, pan: Math.sin(i * 0.5) * 0.5 });
+      }
     }
-    // the answer, further off and lower
-    if (Math.random() < 0.55) reed(this.ctx, this.hall, t + beat * 2, 4 * beat, this.note(pick([0, 4, -3]), low - (low > E2 ? 12 : 0)), 0.07);
-    this.later(t - this.ctx.currentTime + rand(12, 24), () => this.call());
+    this.later(rand(38, 70), () => this.surface());
+  }
+
+  /** A soft double thud, faster the nearer it is. */
+  private beat(): void {
+    const a = this.attention;
+    if (a > 0.1) {
+      const t = this.ctx.currentTime + 0.05;
+      for (const [at, v] of [[0, 0.5], [0.24, 0.3]]) {
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.frequency.setValueAtTime(62, t + at);
+        o.frequency.exponentialRampToValueAtTime(38, t + at + 0.3);
+        g.gain.setValueAtTime(0, t + at);
+        g.gain.linearRampToValueAtTime(v, t + at + 0.03);
+        g.gain.setTargetAtTime(0, t + at + 0.03, 0.12);
+        o.connect(g).connect(this.pulse);
+        o.start(t + at);
+        o.stop(t + at + 0.9);
+        o.onended = () => { o.disconnect(); g.disconnect(); };
+      }
+    }
+    this.later(1.9 - a * 1.1, () => this.beat());
   }
 
   private voices(): void {
     if (!this.known) return;
-    const root = pick([0, 3, 4, 1]);
-    choir(this.ctx, this.hall, this.ctx.currentTime + 0.05, 9, [0, 2, 4, 7].map((s) => this.note(root + s, E2 + 12)), 0.11);
-    this.later(rand(8, 11), () => this.voices());
+    choir(this.ctx, this.hall, this.ctx.currentTime + 0.05, 11, this.chord.slice(1, 4).map((n) => E1 + 12 + n), 0.08);
+    this.later(rand(10, 14), () => this.voices());
   }
 
   private drip(): void {
-    drop(this.ctx, this.rain, this.ctx.currentTime + 0.05, rand(0.02, 0.07), rand(-0.8, 0.8));
-    this.later(rand(0.5, 3.6), () => this.drip());
+    drop(this.ctx, this.rain, this.ctx.currentTime + 0.05, rand(0.01, 0.03), rand(-0.8, 0.8));
+    this.later(rand(3, 11), () => this.drip());
   }
 }
 

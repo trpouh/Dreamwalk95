@@ -1,5 +1,6 @@
 import type { AudioEngine, Channel } from '../engine';
 import { PieceBase } from './common';
+import { Nature } from '../nature';
 import { Sequencer } from '../sequencer';
 import { hat, kick, reed, snare } from '../instruments';
 import { VoiceLimiter, chorus, fmNote, lfo, loopSource, mtof, tapeDelay } from '../synth';
@@ -52,6 +53,7 @@ class AfterlifePiece extends PieceBase {
   private bass: GainNode;
   private wobble: GainNode;
   private limiter: VoiceLimiter;
+  private wild: Nature;
 
   constructor(engine: AudioEngine, ch: Channel) {
     super(engine, ch);
@@ -91,12 +93,17 @@ class AfterlifePiece extends PieceBase {
     this.lead.connect(echo.input);
     echo.output.connect(this.gain(0.35)).connect(tape);
 
+    this.wild = new Nature(this, ch.dry, ch.wet);
     this.keep(loopSource(ctx, engine.vinyl)).connect(this.filter('highpass', 900)).connect(this.gain(0.06)).connect(ch.dry);
   }
 
   start(): void {
     this.engine.onNowPlaying(vaporTitle());
     this.seq.start();
+    this.wild.wind(0.2, 0.5);
+    this.wild.waves(0.09, 0.3);
+    this.wild.cicadas(0.05);
+    this.wild.birds(0.02, ['gull'], 22);
   }
   protected onStop(): void { this.seq.stop(); }
 

@@ -1,5 +1,6 @@
 import type { AudioEngine, Channel } from '../engine';
 import { PieceBase } from './common';
+import { Nature } from '../nature';
 import { Sequencer } from '../sequencer';
 import { Strings, choir, flute } from '../instruments';
 import { VoiceLimiter, chorus, fmNote, mtof, padChord, tapeDelay } from '../synth';
@@ -46,6 +47,7 @@ class ClearingPiece extends PieceBase {
   private high: GainNode;
   private pads: GainNode;
   private limiter: VoiceLimiter;
+  private wild: Nature;
   private pattern = PICKS[0];
   private voicing: number[] | undefined;
   /** How far up the player is, 0..1, and whether they lie still. */
@@ -79,6 +81,7 @@ class ClearingPiece extends PieceBase {
     this.high.connect(this.gain(0.4)).connect(ch.dry);
     this.high.connect(this.gain(0.8)).connect(ch.wet);
 
+    this.wild = new Nature(this, ch.dry, ch.wet);
     const wide = chorus(ctx, 0.2, 4), soft = this.filter('lowpass', 900, 0.5);
     this.keep(wide.input); this.keep(wide.output);
     wide.lfos.forEach((o) => this.keep(o));
@@ -91,6 +94,11 @@ class ClearingPiece extends PieceBase {
   start(): void {
     this.engine.onNowPlaying(clearingTitle());
     this.seq.start();
+    this.wild.wind(0.34, 1);
+    this.wild.birds(0.045, ['whistle', 'warble', 'trill', 'warble', 'coo'], 5);
+    this.wild.birds(0.022, ['cuckoo'], 40);
+    this.wild.cicadas(0.045);
+    this.wild.bees(0.02);
   }
   protected onStop(): void { this.seq.stop(); }
 
@@ -104,6 +112,8 @@ class ClearingPiece extends PieceBase {
       this.wood.gain.setTargetAtTime(up(0.24, 0.42), now, 1.5);
       this.high.gain.setTargetAtTime(up(0.82, 0.97), now, 2);
       this.pads.gain.setTargetAtTime(0.35 + 0.65 * up(0.3, 0.7), now, 2);
+      // more wind the further up you are
+      this.wild.weather.gain.setTargetAtTime(0.8 + 0.7 * this.height, now, 2);
       this.tone.frequency.setTargetAtTime(data.sun ? 5200 : 1150, now, 0.5);
     } else if (event === 'find') {
       // a small turn of the music-box, in whatever chord is playing

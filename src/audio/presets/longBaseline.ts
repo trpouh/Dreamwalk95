@@ -1,5 +1,6 @@
 import type { AudioEngine, Channel } from '../engine';
 import { PieceBase } from './common';
+import { Nature } from '../nature';
 import { Sequencer } from '../sequencer';
 import { VoiceLimiter, chorus, fmNote, lfo, loopSource, mtof, noiseBurst, padChord, tapeDelay } from '../synth';
 import { chordTones, pick, rand, voice, type Quality } from '../theory';
@@ -31,6 +32,7 @@ class LongBaselinePiece extends PieceBase {
   readonly level = 1.15;
   private seq: Sequencer;
   private limiter: VoiceLimiter;
+  private wild: Nature;
   /** Everything runs through this, so going indoors can muffle it. */
   private room: BiquadFilterNode;
   private send: GainNode;
@@ -73,6 +75,7 @@ class LongBaselinePiece extends PieceBase {
     this.lead.connect(this.gain(0.8)).connect(this.send);
     this.low = this.gain(1);
     this.low.connect(this.room);
+    this.wild = new Nature(this, this.room, this.send);
 
     // radio: a narrow band with a bed of hiss that drifts across it
     this.radio = this.filter('bandpass', 1500, 2.2);
@@ -87,6 +90,7 @@ class LongBaselinePiece extends PieceBase {
   start(): void {
     this.engine.onNowPlaying(arrayTitle());
     this.seq.start();
+    this.wild.wind(0.26, 0.12);
     this.later(rand(7, 12), () => this.listen());
   }
   protected onStop(): void { this.seq.stop(); }

@@ -257,6 +257,49 @@ export function padChord(ctx: BaseAudioContext, out: AudioNode, t: number, dur: 
   if (first) cleanup(first, nodes);
 }
 
+export interface SwellOptions {
+  /** Seconds to fade in and out. */
+  attack: number;
+  release: number;
+  /** Low-pass cutoff when quiet and when fullest, Hz: the note opens and closes like a breath. */
+  from: number;
+  to: number;
+  type?: OscillatorType;
+  /** Detune between its three oscillators, cents. */
+  spread?: number;
+  pan?: number;
+}
+
+/** One long note without an audible start: three drifting oscillators through a filter of their own. */
+export function swell(ctx: BaseAudioContext, out: AudioNode, t: number, dur: number, midi: number, level: number, o: SwellOptions): void {
+  const hold = Math.max(o.attack, dur - o.release), end = hold + o.release, f = mtof(midi), spread = o.spread ?? 7;
+  const lp = ctx.createBiquadFilter(), env = ctx.createGain(), pan = ctx.createStereoPanner(), oscs: OscillatorNode[] = [];
+  lp.type = 'lowpass';
+  lp.Q.value = 0.8;
+  lp.frequency.setValueAtTime(o.from, t);
+  lp.frequency.exponentialRampToValueAtTime(o.to, t + o.attack + (hold - o.attack) * 0.5);
+  lp.frequency.exponentialRampToValueAtTime(o.from, t + end);
+  // eased at both ends, so nothing is heard to begin or stop
+  const curve = (up: boolean) => Float32Array.from({ length: 33 }, (_, i) => { const x = up ? i / 32 : 1 - i / 32; return level * x * x * (3 - 2 * x); });
+  env.gain.setValueAtTime(0, t);
+  env.gain.setValueCurveAtTime(curve(true), t, o.attack);
+  env.gain.setValueCurveAtTime(curve(false), t + hold + 0.01, o.release);
+  pan.pan.value = o.pan ?? 0;
+  for (const d of [-spread, 0, spread]) {
+    const osc = ctx.createOscillator();
+    osc.type = o.type ?? 'sawtooth';
+    osc.frequency.value = f;
+    osc.detune.setValueAtTime(d + (Math.random() - 0.5) * 3, t);
+    osc.detune.linearRampToValueAtTime(-d * 0.6 + (Math.random() - 0.5) * 5, t + end);
+    osc.connect(lp);
+    osc.start(t);
+    osc.stop(t + end + 0.1);
+    oscs.push(osc);
+  }
+  lp.connect(env).connect(pan).connect(out);
+  cleanup(oscs[0], [...oscs, lp, env, pan]);
+}
+
 /**
  * Carillon-style bell: inharmonic sine partials (hum, prime, minor tierce,
  * quint, nominal, ...) each with its own decay. Ported from the original

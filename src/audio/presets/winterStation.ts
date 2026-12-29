@@ -1,5 +1,6 @@
 import type { AudioEngine, Channel } from '../engine';
 import { PieceBase } from './common';
+import { Nature } from '../nature';
 import { VoiceLimiter, chorus, fmNote, lfo, loopSource, mtof, padChord, tapeDelay } from '../synth';
 import { pick, rand } from '../theory';
 import { stationTitle } from '../titles';
@@ -28,6 +29,7 @@ const PHRASES: readonly (readonly (readonly [number, number])[])[] = [
 class WinterStationPiece extends PieceBase {
   readonly level = 1.1;
   private limiter: VoiceLimiter;
+  private wild: Nature;
   private outside: BiquadFilterNode;
   private wind: GainNode;
   private bows: GainNode;
@@ -45,6 +47,7 @@ class WinterStationPiece extends PieceBase {
     this.outside = this.filter('lowpass', 6000, 0.5);
     this.wind = this.gain(1);
     this.wind.connect(this.outside).connect(ch.dry);
+    this.wild = new Nature(this, this.wind, this.wind);
     for (const [f, q, v, rate, depth, pan] of [[210, 0.7, 0.3, 0.05, 110, -0.4], [560, 2.6, 0.085, 0.083, 260, 0.5], [1250, 5, 0.022, 0.031, 500, 0.1]]) {
       const band = this.filter('bandpass', f, q), g = this.gain(v), p = this.panner(pan);
       this.keep(loopSource(ctx, engine.brown)).connect(band).connect(g).connect(p).connect(this.wind);
@@ -89,6 +92,8 @@ class WinterStationPiece extends PieceBase {
   start(): void {
     this.engine.onNowPlaying(stationTitle());
     this.swell();
+    this.wild.waves(0.17, 1);
+    this.wild.birds(0.022, ['gull'], 40);
     this.later(rand(9, 14), () => this.phrase());
   }
 

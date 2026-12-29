@@ -227,12 +227,18 @@ scene is shown.
   note of the current chord.
 - **Winter Station** (`winterStation.ts`): no beat and no grid. Wind, a low D
   drone, slow bowed chords and a few felted piano notes, all in free time.
-- **Mushroom Hollow** (`hollow.ts`): rain, a low reed and wooden mallets. The tune
-  thins to a pulse as attention rises, and returns in major at the end.
+- **Mushroom Hollow** (`hollow.ts`): a drone and long, dark synth chords with no
+  beat; now and then a faint arpeggio far away. The chords close up and grind as
+  attention rises, and turn warm at the end.
 - **The Clearing** (`clearing.ts`): fingerpicked guitar; music-box, flute and choir
   join as you climb.
-- **The Reading Room** (`readingRoom.ts`): felt piano and strings. Each line of a
-  poem adds a note to a melody.
+- **The Reading Room** (`readingRoom.ts`): warm chords that drift into one another,
+  with no keys or bells. Each line of a poem lets in one more soft note.
+- Mushroom Hollow and The Reading Room are made of `swell()` in `synth.ts`: a long note with no audible start.
+- **Nature** (`audio/nature.ts`): wind, waves, crickets, cicadas, bees, frogs and
+  six bird songs, all synthesised. A piece creates one `Nature`, starts the parts
+  that suit its place, and can `hush()` the animals: they go quiet when the
+  mycelium notices you, and in The Reading Room they follow the hour and the rain.
 - Afterlife, Lost Water, Rooftop and Aero Gardens follow a fixed form of 4-bar or 8-bar sections or 16-bar rounds that
   bring instruments in and out. Give a new world its own piece rather than new
   options for an existing one, or they will sound alike.

@@ -1,5 +1,6 @@
 import type { AudioEngine, Channel } from '../engine';
 import { PieceBase } from './common';
+import { Nature } from '../nature';
 import { bell, mtof, padChord, lfo, loopSource, noiseBurst, VoiceLimiter } from '../synth';
 import { voice, chordTones, pick, rand, type Chord } from '../theory';
 import { darkTitle } from '../titles';
@@ -36,6 +37,7 @@ class DarkPiece extends PieceBase {
   private echo: DelayNode;
   private tone: BiquadFilterNode;
   private limiter: VoiceLimiter;
+  private wild: Nature;
   private carillonPlaying = false;
   private bar = 0;
   private nextBarT = 0;
@@ -57,6 +59,8 @@ class DarkPiece extends PieceBase {
     const echoLp = this.filter('lowpass', 1400);
     this.echo.connect(echoLp).connect(this.gain(0.35)).connect(this.echo);
     echoLp.connect(this.tone);
+
+    this.wild = new Nature(this, this.tone, ch.wet);
 
     // drone
     const droneLp = this.filter('lowpass', 240, 3);
@@ -91,6 +95,7 @@ class DarkPiece extends PieceBase {
   start(): void {
     this.engine.onNowPlaying(darkTitle());
     this.startWind();
+    this.wild.crickets(0.045, 5);
     this.harmony();
     this.later(rand(4, 9), () => this.bells());
     this.later(rand(7, 14), () => this.animal());
