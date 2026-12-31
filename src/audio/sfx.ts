@@ -137,3 +137,43 @@ export function hornBlast(e: AudioEngine, pitch: number, level: number): void {
   burst(e, 0.1, 3.8, 0.1 * level, 'bandpass', 240, 420, 0.8, 0.6);
   burst(e, 2.6, 3.8, 0.1 * level, 'bandpass', 420, 260, 0.8, 0.6);
 }
+
+/** A hoof on turf: a thump with a little earth in it. `speed` in m/s. */
+export function hoof(e: AudioEngine, speed: number): void {
+  const v = (0.5 + Math.min(1, speed / 14) * 0.7) * (0.8 + Math.random() * 0.4);
+  burst(e, 0, 0.09, 0.42 * v, 'lowpass', 260 + Math.random() * 60, 70, 1.2, 0.08);
+  burst(e, 0.008, 0.045, 0.06 * v, 'bandpass', 900 + Math.random() * 300, 500, 1.2, 0.05);
+}
+
+/** A boot in dry grass. */
+export function grassStep(e: AudioEngine): void {
+  const v = 0.8 + Math.random() * 0.4;
+  burst(e, 0, 0.07, 0.10 * v, 'lowpass', 320, 110, 1, 0.05);
+  burst(e, 0.01, 0.13, 0.035 * v, 'bandpass', 3600 * v, 2200, 0.9, 0.03);
+}
+
+/** Two fingers in the mouth. */
+export function whistle(e: AudioEngine): void {
+  const ctx = live(e);
+  if (!ctx) return;
+  const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(), wet = ctx.createGain();
+  o.frequency.setValueAtTime(1500, t);
+  o.frequency.exponentialRampToValueAtTime(2300, t + 0.16);
+  o.frequency.setValueAtTime(1650, t + 0.26);
+  o.frequency.exponentialRampToValueAtTime(2700, t + 0.46);
+  o.frequency.exponentialRampToValueAtTime(1900, t + 0.8);
+  g.gain.setValueAtTime(0, t);
+  for (const [at, v] of [[0.03, 0.09], [0.17, 0.08], [0.21, 0], [0.27, 0], [0.31, 0.10], [0.6, 0.08], [0.82, 0]]) g.gain.linearRampToValueAtTime(v, t + at);
+  wet.gain.value = 0.9;
+  o.connect(g).connect(e.sfxBus);
+  g.connect(wet).connect(e.sfxWet);
+  o.start(t);
+  o.stop(t + 0.85);
+  o.onended = () => { o.disconnect(); g.disconnect(); wet.disconnect(); };
+}
+
+/** Cloth taking the wind. */
+export function unfurl(e: AudioEngine): void {
+  burst(e, 0, 0.34, 0.3, 'bandpass', 420, 1300, 0.8, 0.2);
+  burst(e, 0.05, 0.08, 0.2, 'lowpass', 500, 140, 1, 0.1);
+}

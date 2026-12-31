@@ -227,3 +227,39 @@ export function drop(ctx: BaseAudioContext, out: AudioNode, t: number, vel: numb
   o.stop(t + 0.15);
   done(o, [o, g, p]);
 }
+
+/**
+ * Wooden pipe, blown straight: a chiff at the start, few overtones, vibrato only
+ * once a note is held. `grace` is a quick note before it, in semitones (0 none).
+ */
+export function pipe(ctx: BaseAudioContext, out: AudioNode, noise: AudioBuffer, t: number, dur: number, midi: number, vel: number, grace = 0): void {
+  const f = mtof(midi), g = ctx.createGain(), vib = ctx.createOscillator(), depth = ctx.createGain(), end = t + dur + 0.09, nodes: AudioNode[] = [g, vib, depth];
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vel * 1.1, t + 0.03);
+  g.gain.linearRampToValueAtTime(vel * 0.86, t + Math.min(0.14, dur * 0.6));
+  g.gain.setValueAtTime(vel * 0.86, t + dur * 0.85);
+  g.gain.linearRampToValueAtTime(0, t + dur + 0.07);
+  vib.frequency.value = 5.1;
+  depth.gain.setValueAtTime(0, t + Math.min(0.28, dur * 0.7));
+  depth.gain.linearRampToValueAtTime(dur > 0.45 ? 13 : 0, t + Math.min(0.28, dur * 0.7) + 0.35);
+  vib.connect(depth);
+  for (const [mul, level] of [[1, 1], [2, 0.10], [3, 0.19], [4, 0.025], [5, 0.045]]) {
+    const o = ctx.createOscillator(), og = ctx.createGain();
+    // pitch settles as the breath does
+    o.detune.setValueAtTime(-28, t);
+    o.detune.linearRampToValueAtTime(0, t + 0.045);
+    if (grace) { o.frequency.setValueAtTime(f * mul * 2 ** (grace / 12), t); o.frequency.setValueAtTime(f * mul, t + 0.055); } else o.frequency.value = f * mul;
+    og.gain.value = level;
+    depth.connect(o.detune);
+    o.connect(og).connect(g);
+    o.start(t);
+    o.stop(end);
+    nodes.push(o, og);
+  }
+  g.connect(out);
+  vib.start(t);
+  vib.stop(end);
+  done(vib, nodes);
+  noiseBurst(ctx, out, noise, t, 0.07, vel * 0.8, 'bandpass', f * 3, f * 2, 2.5);
+  noiseBurst(ctx, out, noise, t + 0.02, Math.max(0.12, dur), vel * 0.16, 'bandpass', f * 2, f * 2, 5);
+}

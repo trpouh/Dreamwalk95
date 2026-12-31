@@ -12,6 +12,9 @@ import { readingRoom } from './readingRoom';
 import { clearing } from './clearing';
 import { heliumCity } from './heliumCity';
 import { steeples } from './steeples';
+import { amber } from './amber';
+import { moons } from './moons';
+import { ferry } from './ferry';
 
 /**
  * Soundtrack presets by id. A scene names its preset in `GameScene.music`.
@@ -34,4 +37,7 @@ export const PRESETS: Record<string, PresetFactory> = {
   clearing,
   heliumCity,
   steeples,
+  amber,
+  moons,
+  ferry,
 };

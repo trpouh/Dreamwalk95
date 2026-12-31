@@ -25,6 +25,8 @@ src/
     shared/            kit for the architectural scenes: Builder (world-space
                        UVs, lamps baked into vertex colours), water (mirror,
                        caustics, underwater fog), streaked sky, particles
+                       sunmap.ts (shadows baked once), ground.ts (height grid), loft.ts
+                       (rounded bodies: horse, robes)
     rooftop/           roof, stairwell, storeys, furniture, doors
     afterlife/         flooded arcades and lagoon
     lostwater/         temple lake
@@ -50,6 +52,12 @@ src/
                        (grid collision), craft.ts (flying), traffic.ts, helium.ts (fuel, gauge)
     steeples/          A Thousand Steeples: layout.ts (ridges and bell towers), build.ts
                        (cathedral, city, the man, crows), look.ts (black-and-white shader)
+    amber/             Amber Hills: layout.ts (heights, stones), look.ts (cel shader, painted
+                       sky), land.ts (grass, tower, trees), horse.ts (gaits, riding), rider.ts
+    moons/             Two Moons: layout.ts (lamps, rocks), look.ts (realistic stone,
+                       snow, moons, fire), build.ts (palace, drum, robed figures)
+    ferry/             Night Ferry: layout.ts (seats, windows, passengers), look.ts (lamps,
+                       plastic, sea), prints.ts (signs, the board), build.ts (the ship)
     graveyard/         the original moonlit graveyard
     cloudkeys/         keycaps (instanced, floating-route generator), the glass
                        hand (hand.ts: rig, camera-relative framing, press
@@ -70,7 +78,7 @@ src/
                        darkAmbient (graveyard, incl. wind, owls, crows, creaks,
                        carillon), rooftop, aeroGardens, longBaseline (Salt Array),
                        winterStation, hollow, clearing, readingRoom, heliumCity,
-                       steeples,
+                       steeples, amber, moons, ferry,
                        common PieceBase
   ui/                  menu, pause, settings, transitions,
                        now-playing label, caption.ts (text a world wants you
@@ -219,6 +227,47 @@ optional PS1 mode, grain and a vignette.
 - The mesh builder `Ink` is shared with Helium City, the shader is not.
 - **Sound:** the scene sends `bells` (0 to 5); each adds a voice to the organ.
 
+## Amber Hills
+
+- **One height grid** (`shared/ground.ts`) feeds the mesh, the hooves and, as a texture,
+  the grass shader, so nothing floats.
+- **Grass travels with the camera.** Each tuft owns a spot in a repeating square, so the
+  number of blades is constant. `uFeet` bends it away from whoever walks there.
+- **The sky is painted once** into a 4096x2048 panorama; the tower fades into that same
+  picture inside the cloud layer (`uCloud`), which is why its top cannot be seen.
+- **Riding** lives in `Horse.update`, walking in `Player`; gliding is added on top in
+  `index.ts`. When the horse is far off, `call()` places it 55 m away, out of view if possible.
+- **Sound:** the scene sends `ride` (speed, height), `tune` (makes room for the pipe), `open`.
+
+## Two Moons
+
+- **Shadows** come from `shared/sunmap.ts`: the scene is rendered once from the sun into a
+  depth texture. People are not in it; they get their own long shadows from `uWho`.
+- **Light** is physically based and computed in linear space inside the shader; `film()` turns
+  it into display values at the end. Nothing else in the project does this except Night Ferry.
+- **Surfaces** each have a height in metres (`height()` in `look.ts`: carving, joints, rock,
+  wind-blown snow, cloth) from which the normals come. Detail fades out with pixel size.
+- **Depth first:** `depthFirst()` in `shared/real.ts` draws everything once as depth only, so
+  the costly shader runs once per pixel. Its small offset is needed: without it, some cards
+  show black blocks. A mesh that moves must not have such a twin.
+- **The flame** lasts `LIFE` seconds outdoors, less when you run. Lit lamps restore it.
+- **Sound:** the scene sends `light` (lamps, inside, end).
+
+## Night Ferry
+
+- **The passengers** are `SOULS` in `layout.ts`, in the order they go. One leaves when enough
+  time has passed (`FIRST`, `NEXT`) and it has been out of view and more than 3 m away for
+  1.2 s (`noticed()` in `index.ts`). It leaves an object. Nothing announces it; only the board
+  by the cafeteria counts. A minute after the last one the lamps begin to fail.
+- **Lamps** are rectangles (`area()` in `look.ts`) that light things and also appear in shiny
+  ones. `bakeTop()` stores the heights of seats and people seen from above, for soft shadow
+  below them, and runs again whenever somebody goes.
+- **Windows** are mirrors at night: `reflect()` draws the room once more per visible side, at half size.
+- **The far light** is a direction (`FAR`), not a place, so it cannot get nearer.
+- **The ship leans** by tilting sea and sky (`uLean`); the ship itself never moves.
+- **Testing:** `__game.current.debug.skip(seconds)` moves the clock on.
+- **Sound:** the scene sends `ferry` (outdoors, distance to television and machine, who is left).
+
 ## Effect settings per scene
 
 `SceneDef.effects` holds a scene's defaults: `sfx` (volume), `pixels` (0 full
@@ -273,6 +322,12 @@ scene is shown.
   echo figure, no beat. It opens up as you fly higher.
 - **A Thousand Steeples** (`steeples.ts`): a distant organ in F minor. Each bell adds a
   voice, and the fifth turns it to major.
+- **Amber Hills** (`amber.ts`): an estampie in D dorian, 6/8, on a wooden pipe
+  (`pipe()` in `instruments.ts`) over a hurdy-gurdy drone and lute. A frame drum joins as you gallop.
+- **Two Moons** (`moons.ts`): slow low chant in free time, one more voice as the lamps
+  burn, and a pipe far away.
+- **Night Ferry** (`ferry.ts`): two engine shafts slightly out of step, machine hum, a television
+  mumbling without words, and electric piano that thins out as people go.
 - **Nature** (`audio/nature.ts`): wind, waves, crickets, cicadas, bees, frogs and
   six bird songs, all synthesised. A piece creates one `Nature`, starts the parts
   that suit its place, and can `hush()` the animals: they go quiet when the

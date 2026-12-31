@@ -1,6 +1,6 @@
 # Dreamwalk 95
 
-Thirteen small, strange places to wander through in your browser, made to look
+Sixteen small, strange places to wander through in your browser, made to look
 and sound like half-remembered 90s games. Most have no goals,
 and nothing can hurt you for long.
 
@@ -34,6 +34,9 @@ Sound starts with your first click or key press.
 | **The Clearing** | A side-on climb in pixel art. Wake up in the grass, climb through three rows of firs, and lie down again at the top. Boughs in the sun hold; those in the shade give way slowly. |
 | **Helium City** | A city all the way round a small planet, drawn in ink. Walk among the saucer towers, then fly the car or the saucer up until the ground curves away. They run on helium: fill up inside the ring of a pump tower, or in the glowing clouds out in space. There is a garden under glass. |
 | **A Thousand Steeples** | An old black-and-white photograph you can walk into. A man in a hat, the snowy ridges of a cathedral, and a city of spires in the fog. Ring the five bells and see what the fog does. |
+| **Amber Hills** | Golden grass, a horse, and a tower with its top in the clouds. Play your pipe to five standing stones and the tower lets you in. The quickest way down is to jump and spread your cloak. |
+| **Two Moons** | A white palace beside a frozen plain. Take a flame from the golden hall and carry it from lamp to lamp to the dark drum before the wind blows it out. |
+| **Night Ferry** | Four in the morning on an almost empty ship between two islands. Rows of plastic seats, a television nobody watches, a humming vending machine. Out on deck there is black water and one light far away. |
 | **The Reading Room** | Your life's work is finished. Close it, find its place on the shelf, then take down a book of poems and sit. The sky follows what you read. |
 
 Each world has its own soundtrack, composed live while you play, so it never
@@ -53,6 +56,9 @@ or share the page while you're in a world and the link opens straight into it.
 | In the truck | **W A S D** drive, **Shift** faster, **Space** handbrake, mouse looks around |
 | In Helium City | mouse steers, **W A S D** fly, **Space** up, **C** down, **Shift** faster, **E** get in or out, **R** calls your craft to you |
 | In A Thousand Steeples | **W A S D** walk, mouse looks around him, **Shift** run, **Space** jump, **E** ring a bell |
+| In Amber Hills | **W A S D** ride or walk, **Shift** gallop, **Space** jump, hold it in the air to glide, **E** play the pipe, get on or off, **R** whistle for the horse |
+| In Two Moons | **W A S D** walk, **Shift** run (the flame burns faster), **E** take the light or light a lamp |
+| On the Night Ferry | **W A S D** walk, **Shift** hurry, **E** use a door or the machine, or sit down |
 | **E** | open or close a door; get in or out of the truck; press a key in Cloud Keys; read, take a book, sit or lie down in the newest three |
 | **F** | lantern on or off in Mushroom Hollow |
 | In The Clearing | **A D** move, **Space** jump (hold for higher), **S** drop through a bough, **W** step between rows of trees where an arrow shows |

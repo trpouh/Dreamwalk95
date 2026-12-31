@@ -41,7 +41,7 @@ canvas#game {
 /* ---- title screen ---- */
 .menu {
   position: absolute; inset: 0;
-  display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+  display: flex; flex-direction: column; justify-content: safe center; align-items: flex-start;
   padding: 0 clamp(24px, 7vw, 110px);
   background: linear-gradient(90deg, rgba(6, 4, 14, 0.72), rgba(6, 4, 14, 0) 62%);
   overflow: auto;
@@ -49,7 +49,7 @@ canvas#game {
 .menu h1 { margin: 0 0 28px; font-size: 14px; font-weight: normal; letter-spacing: 1px; color: rgba(255, 255, 255, 0.75); }
 .menu nav { display: flex; flex-direction: column; align-items: flex-start; }
 .menu button { background: none; border: 0; padding: 0; font: inherit; color: #fff; cursor: pointer; text-align: left; }
-.world { font-size: clamp(14px, min(4.4vw, 4.5vh), 46px) !important; line-height: 1.35 !important; opacity: 0.5; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.5); }
+.world { font-size: clamp(14px, min(4.4vw, 3.6vh), 46px) !important; line-height: 1.35 !important; opacity: 0.5; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.5); }
 .world.on { opacity: 1; }
 .links { display: flex; gap: 22px; margin-top: 32px; font-size: 14px; }
 .link { opacity: 0.7; }
