@@ -45,6 +45,11 @@ src/
                        walker.ts (physics), fir.ts / scenery.ts / sprites.ts (art)
     reading/           Reading Room: layout.ts (floor plan), book.ts and poems.ts,
                        sky.ts (clouds, spheres), shelves, furniture, rocks
+    helium/            Helium City: layout.ts (positions), ink.ts (the drawn look: one shader
+                       and the mesh builder for it), city.ts, shade.ts (shadows), world.ts
+                       (grid collision), craft.ts (flying), traffic.ts, helium.ts (fuel, gauge)
+    steeples/          A Thousand Steeples: layout.ts (ridges and bell towers), build.ts
+                       (cathedral, city, the man, crows), look.ts (black-and-white shader)
     graveyard/         the original moonlit graveyard
     cloudkeys/         keycaps (instanced, floating-route generator), the glass
                        hand (hand.ts: rig, camera-relative framing, press
@@ -57,13 +62,15 @@ src/
     instruments.ts     drum kit, plucked strings, reed, flute, choir, water drops
     sfx.ts             splashes, strokes, footsteps, doors
     machines.ts        continuous sounds: truck engine, receiver hum
+    hover.ts           continuous sounds: flying craft, gas filling a tank
     sequencer.ts       look-ahead 16th-note scheduler
     theory.ts          chord qualities, voicing, quantizing to chord tones
     titles.ts          random track-name generators
     presets/           soundtrack presets: vaporwave (Cloud Keys, menu), afterlife, lostWater,
                        darkAmbient (graveyard, incl. wind, owls, crows, creaks,
                        carillon), rooftop, aeroGardens, longBaseline (Salt Array),
-                       winterStation, hollow, clearing, readingRoom,
+                       winterStation, hollow, clearing, readingRoom, heliumCity,
+                       steeples,
                        common PieceBase
   ui/                  menu, pause, settings, transitions,
                        now-playing label, caption.ts (text a world wants you
@@ -185,6 +192,33 @@ optional PS1 mode, grain and a vignette.
 - **Upright towers:** looking up or down shifts the lens instead of tipping the
   camera (`lens()`), so vertical lines stay vertical.
 
+## Helium City
+
+- **One shader draws everything.** Each face carries its size in metres, a kind
+  (`K` in `ink.ts`) and a seed (`aFace`). From those the shader works out ink
+  lines, panels and windows. Windows merge into larger dabs with distance.
+- **The planet is bent in the vertex shader** (`BEND`); collision stays flat. `uHigh`
+  follows the camera's height and changes both the colours and the curvature. Every
+  new material here has to use `bent()`, and its mesh needs `frustumCulled = false`.
+- **Shadows are one texture:** for each spot, the height below which it is dark
+  (`shade.ts`). It is baked from the collision solids, so anything solid casts one.
+- **Traffic lanes lift themselves** over whatever blocks them when they are built.
+- **Fuel:** `thirst` in `craft.ts` is the use, `STATIONS` and `CLOUDS` in `layout.ts` the
+  supply. With an empty tank a craft still glides slowly, so nobody gets stuck.
+- **Sound:** the scene sends `height` (0 to 1), `full` and `garden`.
+
+## A Thousand Steeples
+
+- **Third person.** `Player` does the walking; `follow()` in `index.ts` then moves the
+  camera behind the man and pulls it closer when stone is in the way.
+- **Ridges and towers are data** in `layout.ts`; meshes and collision both come from it.
+  A ridge whose `y0` and `y1` differ becomes stairs. Gaps are simply left out (up to
+  about 1.8 m can be jumped).
+- **Fog is the sky.** `air()` in `look.ts` colours both, so nothing has a visible end.
+- **Falling** fades to where he last stood safely.
+- The mesh builder `Ink` is shared with Helium City, the shader is not.
+- **Sound:** the scene sends `bells` (0 to 5); each adds a voice to the organ.
+
 ## Effect settings per scene
 
 `SceneDef.effects` holds a scene's defaults: `sfx` (volume), `pixels` (0 full
@@ -235,6 +269,10 @@ scene is shown.
 - **The Reading Room** (`readingRoom.ts`): warm chords that drift into one another,
   with no keys or bells. Each line of a poem lets in one more soft note.
 - Mushroom Hollow and The Reading Room are made of `swell()` in `synth.ts`: a long note with no audible start.
+- **Helium City** (`heliumCity.ts`): slow analogue brass over a pedal note and a glassy
+  echo figure, no beat. It opens up as you fly higher.
+- **A Thousand Steeples** (`steeples.ts`): a distant organ in F minor. Each bell adds a
+  voice, and the fifth turns it to major.
 - **Nature** (`audio/nature.ts`): wind, waves, crickets, cicadas, bees, frogs and
   six bird songs, all synthesised. A piece creates one `Nature`, starts the parts
   that suit its place, and can `hush()` the animals: they go quiet when the

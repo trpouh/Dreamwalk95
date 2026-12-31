@@ -10,6 +10,8 @@ import { winterStation } from './winterStation';
 import { hollow } from './hollow';
 import { readingRoom } from './readingRoom';
 import { clearing } from './clearing';
+import { heliumCity } from './heliumCity';
+import { steeples } from './steeples';
 
 /**
  * Soundtrack presets by id. A scene names its preset in `GameScene.music`.
@@ -30,4 +32,6 @@ export const PRESETS: Record<string, PresetFactory> = {
   hollow,
   readingRoom,
   clearing,
+  heliumCity,
+  steeples,
 };

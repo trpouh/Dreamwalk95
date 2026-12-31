@@ -1,6 +1,6 @@
 # Dreamwalk 95
 
-Eleven small, strange places to wander through in your browser, made to look
+Thirteen small, strange places to wander through in your browser, made to look
 and sound like half-remembered 90s games. Most have no goals,
 and nothing can hurt you for long.
 
@@ -32,6 +32,8 @@ Sound starts with your first click or key press.
 | **Winter Station** | Two giant horns over a black, freezing sea. Climb to the roof, ride the lift up into the big horn, or find the lever that sounds it. |
 | **Mushroom Hollow** | A village of giant mushrooms in a wet, foggy forest. Your lantern shows what a lost expedition left behind, and shows you to something else. Stand still in the dark, or on stone, and it loses interest. |
 | **The Clearing** | A side-on climb in pixel art. Wake up in the grass, climb through three rows of firs, and lie down again at the top. Boughs in the sun hold; those in the shade give way slowly. |
+| **Helium City** | A city all the way round a small planet, drawn in ink. Walk among the saucer towers, then fly the car or the saucer up until the ground curves away. They run on helium: fill up inside the ring of a pump tower, or in the glowing clouds out in space. There is a garden under glass. |
+| **A Thousand Steeples** | An old black-and-white photograph you can walk into. A man in a hat, the snowy ridges of a cathedral, and a city of spires in the fog. Ring the five bells and see what the fog does. |
 | **The Reading Room** | Your life's work is finished. Close it, find its place on the shelf, then take down a book of poems and sit. The sky follows what you read. |
 
 Each world has its own soundtrack, composed live while you play, so it never
@@ -49,6 +51,8 @@ or share the page while you're in a world and the link opens straight into it.
 | **Space** | jump, or swim up (no jumping on the Rooftop) |
 | **C** | dive |
 | In the truck | **W A S D** drive, **Shift** faster, **Space** handbrake, mouse looks around |
+| In Helium City | mouse steers, **W A S D** fly, **Space** up, **C** down, **Shift** faster, **E** get in or out, **R** calls your craft to you |
+| In A Thousand Steeples | **W A S D** walk, mouse looks around him, **Shift** run, **Space** jump, **E** ring a bell |
 | **E** | open or close a door; get in or out of the truck; press a key in Cloud Keys; read, take a book, sit or lie down in the newest three |
 | **F** | lantern on or off in Mushroom Hollow |
 | In The Clearing | **A D** move, **Space** jump (hold for higher), **S** drop through a bough, **W** step between rows of trees where an arrow shows |

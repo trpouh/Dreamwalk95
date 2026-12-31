@@ -10,10 +10,12 @@ import { horns } from './horns';
 import { readingRoom } from './reading';
 import { hollow } from './hollow';
 import { clearing } from './clearing';
+import { helium } from './helium';
+import { steeples } from './steeples';
 
 /**
  * Scene registry. To add a scene, write a module under scenes/<name>/ that
  * exports a SceneDef, then add it to this list — the menu, its live
  * preview and soundtrack switching pick it up automatically.
  */
-export const SCENES: SceneDef[] = [rooftop, afterlife, lostWater, graveyard, cloudKeys, aeroGardens, antenna, horns, hollow, clearing, readingRoom];
+export const SCENES: SceneDef[] = [rooftop, afterlife, lostWater, graveyard, cloudKeys, aeroGardens, antenna, horns, hollow, clearing, readingRoom, helium, steeples];
