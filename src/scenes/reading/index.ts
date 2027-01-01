@@ -58,7 +58,6 @@ function buildRain(amount: { value: number }): THREE.LineSegments {
 export const readingRoom: SceneDef = {
   id: 'reading',
   name: 'The Reading Room',
-  mood: 'Towers of books on an endless plain. Your work is done, and there is time to read.',
   effects: { pixels: 0, tv: 0, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene();
@@ -275,6 +274,7 @@ export const readingRoom: SceneDef = {
 
     return {
       scene, camera, player, loading,
+      get goal() { return phase === 'desk' ? 'Finish your life\'s work' : phase === 'free' ? '' : 'Find its place on the shelf'; },
       hint: 'WASD WALK  ·  E BOOKS, SIT  ·  SPACE NEXT LINE  ·  A BACK',
       post: { grain: 0.16, fringe: 0, vignette: 0.16, tv: 0, bloom: 0.16 },
       music: 'readingRoom',

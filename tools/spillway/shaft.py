@@ -139,7 +139,7 @@ def tube(s0, s1, y, z, r, t=.8, rust=0.0, inside=False, n=8, step=3.0):
     p = skin(rows, CONCRETE, False, True, None, False, flip=inside)
     side = 2 * r * math.sin(math.pi / n)
     k = np.tile(np.arange(n + 1), len(rows))
-    p.uv = np.stack([p.v[:, 0] + 7.3 * k, k * side], 1)
+    p.uv = np.stack([p.v[:, 0], k * side], 1)
     return tone(p, t, rust)
 
 

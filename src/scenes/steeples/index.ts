@@ -20,7 +20,6 @@ const PRINTS = 220;
 export const steeples: SceneDef = {
   id: 'steeples',
   name: 'A Thousand Steeples',
-  mood: 'Snow on the ridge, fog over the city. Someone should ring the bells.',
   effects: { pixels: 0, tv: 0, sfx: 0.9 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene();
@@ -90,6 +89,7 @@ export const steeples: SceneDef = {
 
     return {
       scene, camera, player,
+      get goal() { return rung < bells.length ? `Ring the five bells  ·  ${rung} of ${bells.length}` : ''; },
       hint: 'WASD WALK  ·  MOUSE LOOK  ·  SPACE JUMP  ·  E RING',
       post: { grain: 0, film: 1, fringe: 0, vignette: 0.55, tv: 0, bloom: 0.3, photo: 1 },
       music: 'steeples',

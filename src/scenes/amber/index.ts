@@ -25,7 +25,6 @@ const ROOF = { x: TOWER.x, z: TOWER.z + 6 };
 export const amber: SceneDef = {
   id: 'amber',
   name: 'Amber Hills',
-  mood: 'Golden grass, a good horse, and a tower with its head in the clouds.',
   effects: { pixels: 0, tv: 0, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene();
@@ -128,6 +127,10 @@ export const amber: SceneDef = {
 
     return {
       scene, camera, player,
+      get goal() {
+        if (done) return player.pos.y > 100 ? 'Jump. Your cloak will carry you' : '';
+        return count() < STONES.length ? `Play to the five standing stones  ·  ${count()} of ${STONES.length}` : 'The tower is open. Climb it, and play the whole tune';
+      },
       hint: 'WASD RIDE  ·  SHIFT GALLOP  ·  SPACE JUMP  ·  E USE  ·  R WHISTLE',
       post: { grain: 0.25, fringe: 0, vignette: 0.3, tv: 0, bloom: 0.3 },
       music: 'amber',

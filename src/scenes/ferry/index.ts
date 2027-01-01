@@ -31,7 +31,6 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export const ferry: SceneDef = {
   id: 'ferry',
   name: 'Night Ferry',
-  mood: 'Four in the morning, between two islands. Nearly everyone is asleep. Somebody is in your seat.',
   effects: { pixels: 0, tv: 0, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.08, 5000);
@@ -182,10 +181,11 @@ export const ferry: SceneDef = {
 
     return {
       scene, camera, player,
-      get hint() {
-        return story.stage === 'calm' ? `YOUR TICKET: SEAT ${seatName(YOURS)}  ·  WASD WALK  ·  SHIFT HURRY  ·  E USE, SIT DOWN`
-          : story.stage === 'glass' ? 'GIVE BACK WHAT THEY LEFT  ·  LOOK AT THE WINDOWS  ·  E TAKE, PUT DOWN' : `${story.stage === 'home' ? `YOUR TICKET: SEAT ${seatName(YOURS)}  ·  ` : ''}WASD WALK  ·  SHIFT HURRY  ·  E USE, SIT DOWN`;
+      get goal() {
+        const s = story.stage, mine = seatName(YOURS);
+        return s === 'done' ? '' : s === 'alone' ? 'Where is everyone?' : s === 'glass' ? `Give back what they left. The windows know whose it is  ·  ${story.placed} of ${SOULS.filter((q) => q.left).length}` : s === 'home' ? `Take your seat, ${mine}` : `Your ticket says seat ${mine}`;
       },
+      hint: 'WASD WALK  ·  SHIFT HURRY  ·  E USE, SIT DOWN, PICK UP',
       post: { grain: 0.5, fringe: 0, vignette: 0.42, tv: 0, bloom: 0.38 },
       music: 'ferry',
       debug: {
@@ -374,7 +374,7 @@ export const ferry: SceneDef = {
         } else if (r >= 0) {
           if (story.take(r)) { thump(); say(THINGS[SOULS[r].left!].note, 5); settle(); }
         } else if (someone()) {
-          if (someone()!.soul.pose === 'sleep') say(['NOT EVEN A STIR', 'THEY ARE WARM. THEY DO NOT WAKE', 'LET THEM SLEEP'][tries++ % 3], 3);
+          if (someone()!.soul.pose === 'sleep') say(on(someone()!.soul, YOURS.x, YOURS.z) ? ['THEY DO NOT WAKE. SIT SOMEWHERE ELSE FOR NOW', 'STILL NOTHING. LOOK AROUND, AND COME BACK LATER'][tries++ % 2] : 'THEY DO NOT WAKE. LET THEM SLEEP', 4);
         } else if (free) {
           seat = free;
           satFor = 0;

@@ -5,7 +5,7 @@ import { clamp, smoothstep } from '../../core/noise';
 import { footstep } from '../../audio/sfx';
 import { caption } from '../../ui/caption';
 import { buildFlares, buildMotes, buildSky } from './air';
-import { Hunt } from './hunt';
+import { Hunt, NEEDED } from './hunt';
 import { loadHollow } from './model';
 import { buildFirs, buildTufts } from './plants';
 import plan from './plan.json';
@@ -53,7 +53,6 @@ async function warmUp(renderer: THREE.WebGLRenderer, g: THREE.Group, camera: THR
 export const hollow: SceneDef = {
   id: 'hollow',
   name: 'Mushroom Hollow',
-  mood: 'Lit windows in giant mushrooms, deep in the rain. Your lantern shows you things, and shows you to something.',
   effects: { pixels: 0, tv: 0, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene();
@@ -121,6 +120,7 @@ export const hollow: SceneDef = {
 
     return {
       scene, camera, player, loading,
+      get goal() { return hunt.over || ending >= 0 ? '' : hunt.open ? 'The hall is open' : `Find out what happened to them  ·  ${hunt.read.size} of ${NEEDED}`; },
       hint: 'WASD WALK  ·  F LANTERN  ·  E READ  ·  BE STILL IN THE DARK',
       post: { grain: 0.35, fringe: 0, vignette: 0.42, tv: 0, bloom: 0.55, edgeFringe: 1 },
       music: 'hollow',

@@ -3,16 +3,21 @@ import { PieceBase } from './common';
 import { Nature } from '../nature';
 import { fmNote, loopSource, mtof, noiseBurst, swell } from '../synth';
 import { pick, rand } from '../theory';
+import { STEPS, weave } from '../weave';
 
 /**
  * Night Ferry. The engine is the ground everything stands on: a low drone with
  * two shafts slightly out of step. Over it the hum of the machines, a television
- * talking to itself, people coughing in their sleep, and now and then a few notes
- * of electric piano. The fewer people are left, the longer the gaps, until only
- * the ship is playing. When they come back, so does the music.
+ * talking to itself, people coughing in their sleep, and two electric pianos that
+ * interleave: each plays only in the gaps of the other. One of them belongs to the
+ * passengers. As they go it drops out and the gaps stay open, until only the ship
+ * is playing. When they come back, so does the other half of the tune.
  */
 const TITLES = ['04:07', 'Night Crossing', 'Forty-Five Minutes', 'Row Nine', 'Cafeteria Opens at Six', 'Half-Way Out', 'Something Hot', 'The Other Island'];
 const CHORDS: readonly (readonly number[])[] = [[41, 57, 60, 64, 67], [38, 57, 60, 65, 69], [46, 58, 62, 65, 69], [43, 58, 62, 65, 67], [41, 55, 60, 64, 69], [36, 55, 58, 64, 67]];
+
+/** Seconds from one piano's note to the other's. */
+const STEP = 0.42;
 
 class FerryPiece extends PieceBase {
   readonly level = 1;
@@ -25,6 +30,8 @@ class FerryPiece extends PieceBase {
   private vend: GainNode;
   private tubes: GainNode;
   private keys: GainNode;
+  private hands: StereoPannerNode[];
+  private when = 0;
   private nature: Nature;
   private few = 0;
   private at = 0;
@@ -60,6 +67,7 @@ class FerryPiece extends PieceBase {
     this.keep(loopSource(this.ctx, engine.white)).connect(this.gain(0.12)).connect(this.hiss);
 
     this.keys = send(0.8, 0.9);
+    this.hands = [-0.5, 0.5].map((p) => { const h = this.panner(p); h.connect(this.keys); return h; });
     this.nature = new Nature(this, this.outdoors, this.outdoors);
   }
   private tone(f: number, v: number, type: OscillatorType, to: AudioNode): void {
@@ -91,15 +99,17 @@ class FerryPiece extends PieceBase {
     to(this.film.gain, d.channel === 0 ? 1 : 0, 0.1);
     to(this.hiss.gain, d.channel === 2 ? 1 : 0, 0.02);
   }
-  /** A few notes, and then nobody. */
+  /** Two pianos in each other's gaps, left and right. The right one goes with the passengers. */
   private play(): void {
-    const { ctx } = this, c = CHORDS[this.at++ % CHORDS.length], t = ctx.currentTime + 0.1, thin = this.few;
+    const { ctx } = this, thin = this.few, t = Math.max(this.when, ctx.currentTime + 0.1);
     if (thin < 1) {
-      swell(ctx, this.keys, t, 13, c[0], 0.05 * (1 - thin * 0.6), { attack: 4, release: 6, from: 120, to: 420 });
-      c.slice(1).filter(() => Math.random() > thin * 0.7).forEach((n, i) => fmNote(ctx, this.keys, t + i * rand(0.28, 0.55), mtof(n), 0.05, { ratio: 1, index: 1.3, sustainIndex: 0.1, decay: 5 }));
-      if (Math.random() > 0.35 + thin * 0.5) fmNote(ctx, this.keys, t + rand(3.5, 5.5), mtof(pick(c.slice(2)) + 12), 0.032, { ratio: 1, index: 0.9, sustainIndex: 0.1, decay: 4.5 });
+      const turn = this.at++, c = CHORDS[turn % CHORDS.length], dur = STEPS * STEP;
+      swell(ctx, this.keys, t, dur + 3, c[0], 0.05 * (1 - thin * 0.6), { attack: 4, release: 6, from: 120, to: 420 });
+      for (const n of weave(c.slice(1), turn, thin)) fmNote(ctx, this.hands[n.part], t + n.step * STEP + rand(0, 0.012), mtof(n.note), (n.part ? 0.026 : 0.038) * n.vel, { ratio: 1, index: n.part ? 0.8 : 1.3, sustainIndex: 0.1, decay: n.part ? 2.2 : 3.2 });
       if (this.at % 7 === 0) this.engine.onNowPlaying(pick(TITLES));
-      this.later(rand(9, 12) + thin * 20, () => this.play());
+      // the next chord follows on the same grid; with people missing it hesitates
+      this.when = t + dur + Math.round(thin * 24) * STEP;
+      this.later(this.when - ctx.currentTime - 0.4, () => this.play());
     } else {
       // one note, very low, that might be the ship
       swell(ctx, this.keys, t, 16, 29, 0.05, { attack: 7, release: 8, from: 70, to: 190 });

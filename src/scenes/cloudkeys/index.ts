@@ -41,7 +41,6 @@ function skyEnvironment(renderer: THREE.WebGLRenderer, cloudTextures: THREE.Text
 export const cloudKeys: SceneDef = {
   id: 'cloudkeys',
   name: 'Cloud Keys',
-  mood: 'Glossy keycaps adrift in an airbrushed ultramarine sky. A glass hand plays along.',
   effects: { pixels: 0, tv: 2, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene();

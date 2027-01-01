@@ -21,7 +21,6 @@ const LIFE = 15;
 export const moons: SceneDef = {
   id: 'moons',
   name: 'Two Moons',
-  mood: 'A white palace, a frozen plain, and a light to carry across it.',
   effects: { pixels: 0, tv: 0, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene();
@@ -105,6 +104,11 @@ export const moons: SceneDef = {
 
     return {
       scene, camera, player,
+      get goal() {
+        if (done) return '';
+        if (count() === LAMPS.length) return 'Bring the light to the dark drum';
+        return light <= 0 && !count() ? 'Take a flame from the golden hall' : `Carry the flame from lamp to lamp  ·  ${count()} of ${LAMPS.length}`;
+      },
       hint: 'WASD WALK  ·  SHIFT RUN  ·  SPACE JUMP  ·  E USE',
       post: { grain: 0.35, fringe: 0, vignette: 0.34, tv: 0, bloom: 0.32 },
       music: 'moons',

@@ -22,6 +22,7 @@ const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ui = document.getElementById('ui')!;
 const hud = document.getElementById('hud')!;
 const hintEl = document.getElementById('hint')!;
+const goalEl = document.getElementById('goal')!;
 const promptEl = document.getElementById('prompt')!;
 
 let renderer: THREE.WebGLRenderer;
@@ -107,6 +108,14 @@ function showUI(node: Node | null): void {
 
 function hint(text: string): void {
   if (hintEl.textContent !== text) hintEl.textContent = text;
+}
+
+function showGoal(text: string): void {
+  if (goalEl.textContent === text) return;
+  goalEl.textContent = text;
+  goalEl.classList.remove('new');
+  void goalEl.offsetWidth; // starts the animation again
+  goalEl.classList.toggle('new', !!text);
 }
 
 const blip = () => audio.blip();
@@ -280,6 +289,7 @@ function frame(now: number) {
   const playing = state === 'play' && current;
   audio.setMuffled(!!playing && playing.player.headUnder);
   promptEl.textContent = playing ? playing.prompt?.() ?? '' : '';
+  showGoal(playing ? playing.goal ?? '' : '');
   // the controls stay on screen; some worlds change them as you go
   if (playing) hint(input.locked ? playing.hint ?? '' : 'CLICK TO PLAY');
   hud.textContent = state === 'play'

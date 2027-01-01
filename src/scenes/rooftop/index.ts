@@ -43,7 +43,6 @@ function figure(x: number, z: number): THREE.Group {
 export const rooftop: SceneDef = {
   id: 'rooftop',
   name: 'Rooftop',
-  mood: 'Snow on a concrete roof. The door to the stairwell is not locked.',
   effects: { pixels: 1, tv: 0, sfx: 0.9 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene();

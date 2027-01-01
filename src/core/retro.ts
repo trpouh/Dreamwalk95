@@ -33,12 +33,10 @@ export interface PostFX {
   edgeFringe?: number;
   /** Fine, soft film grain, strongest in the shadows (0 = off). */
   film?: number;
-  /** Redraws the picture by hand: brush patches, ink along the edges, hatching (0 = off). */
-  draw?: number;
+  /** Short strokes of oil paint along the shapes (0 = off). */
+  oil?: number;
   /** An old print: hard blacks and whites, uneven development, scratches and dust (0 = off). */
   photo?: number;
-  /** Flat patches of paint without lines, as in a concept painting (0 = off). */
-  paint?: number;
 }
 
 /** "TV effect" setting levels (off / low / medium / high) -> shader intensity. */
@@ -99,7 +97,7 @@ const blitFrag = /* glsl */ `
   uniform vec2 uRes;
   uniform vec2 uScreen;
   uniform float uDither;
-  uniform float uGrain, uFringe, uVignette, uTV, uTime, uBloom, uEdgeFringe, uCRT, uFilm, uDraw, uPhoto, uPaint;
+  uniform float uGrain, uFringe, uVignette, uTV, uTime, uBloom, uEdgeFringe, uCRT, uFilm, uOil, uPhoto;
   varying vec2 vUv;
 
   float bayer4(vec2 p) {
@@ -125,44 +123,24 @@ const blitFrag = /* glsl */ `
 
   float grey(vec3 c) { return dot(c, vec3(0.30, 0.55, 0.15)); }
   float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); ivec2 q = ivec2(i) + 4096; return mix(mix(grainAt(q, 7u), grainAt(q + ivec2(1, 0), 7u), f.x), mix(grainAt(q + ivec2(0, 1), 7u), grainAt(q + ivec2(1, 1), 7u), f.x), f.y); }
-  /** One direction of pencil strokes: uneven, each of its own length. */
-  float strokes(vec2 p, float a, float gap) {
-    vec2 q = vec2(cos(a) * p.x + sin(a) * p.y, cos(a) * p.y - sin(a) * p.x); q.y += (soft(q * 0.022) - 0.5) * 9.0;
-    float row = floor(q.y / gap), on = smoothstep(0.30, 0.55, soft(vec2(q.x * 0.017 + row * 7.3, row * 3.1)));
-    return on * smoothstep(0.50, 0.12, abs(fract(q.y / gap) - 0.5)) * (0.6 + 0.4 * soft(vec2(q.x * 0.25, row)));
-  }
-  /** A patch of paint: the calmest of the four corners around each point. */
-  vec3 brush(vec2 uv, vec2 px) {
-    vec3 best = vec3(0.0); float calm = 1e9;
+  /** A little oil paint: short strokes along the shapes, bristle marks that catch the light, a hint of canvas. Sized for a picture 900 lines high. */
+  vec3 oiled(vec2 uv) {
+    vec2 px = uScreen.y / 900.0 / uScreen, p = uv / px; float g[8];
+    for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854; g[i] = sqrt(grey(texture2D(tScene, uv + vec2(cos(a), sin(a)) * 3.0 * px).rgb)); }
+    vec2 d = vec2(g[0] - g[4] + 0.7 * (g[1] - g[5] + g[7] - g[3]), g[2] - g[6] + 0.7 * (g[1] - g[5] + g[3] - g[7]));
+    // along the edges; where there are none the hand wanders, mostly sideways
+    float w = (soft(p * 0.007) - 0.5) * 2.6; vec2 two = vec2(d.y * d.y - d.x * d.x, -2.0 * d.x * d.y) + 0.012 * vec2(cos(2.0 * w), sin(2.0 * w)); float a = 0.5 * atan(two.y, two.x);
+    vec2 al = vec2(cos(a), sin(a)), ac = vec2(-al.y, al.x); vec3 best = vec3(0.0); float sum = 0.0;
     for (int k = 0; k < 4; k++) {
       vec2 s = vec2(k % 2 == 0 ? -1.0 : 1.0, k < 2 ? -1.0 : 1.0); vec3 m = vec3(0.0), v = vec3(0.0);
-      for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) { vec3 c = texture2D(tScene, uv + s * vec2(x, y) * 1.15 * px).rgb; m += c; v += c * c; }
-      m /= 16.0; v = v / 16.0 - m * m; float n = v.r + v.g + v.b; if (n < calm) { calm = n; best = m; }
+      for (int y = 0; y < 3; y++) for (int x = 0; x < 4; x++) { vec3 c = texture2D(tScene, uv + (al * s.x * float(x) * 1.9 + ac * s.y * float(y) * 1.0) * px).rgb; m += c; v += c * c; }
+      m /= 12.0; v = v / 12.0 - m * m; float q = 1.0 / (1e-5 + pow(v.r + v.g + v.b, 2.0)); best += m * q; sum += q;
     }
-    return best;
-  }
-  /** The picture as a drawing. Everything is sized for a picture 900 lines high. */
-  vec3 drawn(vec2 uv) {
-    vec2 px = uScreen.y / 900.0 / uScreen, p = uv / px;
-    // no hand draws a straight line
-    uv += (vec2(soft(p * 0.045), soft(p * 0.045 + 50.0)) - 0.5) * 2.6 * px * uDraw;
-    vec3 best = brush(uv, px);
-    // ink where tones meet: measured against how dark it is, so lines show in the shade too
-    float w = 0.9 + 0.9 * soft(p * 0.02 + 9.0), g[8], mean = 0.0;
-    for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854; g[i] = log(0.045 + grey(texture2D(tScene, uv + vec2(cos(a), sin(a)) * w * px).rgb)); mean += g[i] * 0.125; }
-    // the line lies on the darker side, and small bright things keep their light
-    vec3 here = texture2D(tScene, uv).rgb; float over = log(0.045 + grey(here)) - mean;
-    best = mix(best, here, 0.8 * smoothstep(0.08, 0.35, over) + 0.25);
-    vec2 d = vec2(g[0] - g[4] + 0.7 * (g[1] - g[5] + g[7] - g[3]), g[2] - g[6] + 0.7 * (g[1] - g[5] + g[3] - g[7]));
-    float ink = smoothstep(0.55, 1.5, length(d)) * (0.55 + 0.45 * soft(p * 0.06 + 3.0)) * (1.0 - smoothstep(-0.02, 0.22, over));
-    float l = grey(best), dark = smoothstep(0.42, 0.05, l);
-    float hatch = mix(strokes(p, 0.9, 5.2) * 0.6, strokes(p, 0.9, 4.4) * 0.6 + strokes(p, 2.2, 5.0) * 0.55, dark);
-    vec3 c = best * (1.10 - hatch * mix(0.16, 0.42, dark));
-    c *= 1.0 - 0.86 * ink;
-    // dry pencil catches the grain of the paper
-    c *= 0.95 + 0.10 * soft(p * 0.55);
-    c += 0.016 * dark * strokes(p + 31.0, 0.9, 5.2);
-    return mix(texture2D(tScene, uv).rgb, c, uDraw);
+    best /= sum; float b0 = 0.0, b1 = 0.0;
+    for (int k = -4; k <= 4; k++) { vec2 q = p + al * float(k) * 2.4; b0 += soft(q * 0.38); b1 += soft((q + vec2(0.9, 1.3)) * 0.38); }
+    float l = grey(best), thick = 0.35 + 0.65 * smoothstep(0.05, 0.5, l); vec2 t = sin(p * 1.9);
+    vec3 c = best * (1.0 + clamp((b0 - b1) * 0.16, -0.12, 0.16) * thick + 0.018 * t.x * t.y);
+    return mix(texture2D(tScene, uv).rgb, c, uOil);
   }
 
   /** Two golden-angle rings of taps: slight softness + a glow around bright areas. */
@@ -177,7 +155,7 @@ const blitFrag = /* glsl */ `
       far += texture2D(tScene, uv + d * 0.014).rgb;
     }
     near /= 12.0; far /= 12.0;
-    c = uDraw + uPaint > 0.0 ? c : mix(c, near, 0.35 * amount);
+    c = uOil > 0.0 ? c : mix(c, near, 0.35 * amount);
     return c + (max(near - 0.72, 0.0) * 0.8 + max(far - 0.62, 0.0) * 0.9) * amount;
   }
 
@@ -206,8 +184,7 @@ const blitFrag = /* glsl */ `
       c.g = texture2D(tScene, uv).g;
       c.b = texture2D(tScene, uv - off).b;
     } else {
-      c = uDraw > 0.0 ? drawn(uv) : texture2D(tScene, uv).rgb;
-      if (uPaint > 0.0) { vec2 px = uScreen.y / 900.0 / uScreen; vec3 b = brush(uv, px * 0.95); c = mix(c, b + 0.35 * (c - b), uPaint); }
+      c = uOil > 0.0 ? oiled(uv) : texture2D(tScene, uv).rgb;
     }
     if (uBloom > 0.0) c = bloom(c, uv, uBloom);
     if (uDither > 0.5) {
@@ -375,9 +352,8 @@ export class RetroRenderer {
         uEdgeFringe: { value: 0 },
         uCRT: { value: 0 },
         uFilm: { value: 0 },
-        uDraw: { value: 0 },
+        uOil: { value: 0 },
         uPhoto: { value: 0 },
-        uPaint: { value: 0 },
         uScreen: { value: new THREE.Vector2(1, 1) },
       },
       depthTest: false,
@@ -438,8 +414,7 @@ export class RetroRenderer {
     u.uBloom.value = r ? this.post.bloom ?? 0 : 0;
     u.uEdgeFringe.value = r ? this.post.edgeFringe ?? 0 : 0;
     u.uFilm.value = r ? this.post.film ?? 0 : 0;
-    u.uDraw.value = r ? this.post.draw ?? 0 : 0;
-    u.uPaint.value = r ? this.post.paint ?? 0 : 0;
+    u.uOil.value = r ? this.post.oil ?? 0 : 0;
     u.uPhoto.value = r ? this.post.photo ?? 0 : 0;
     u.uCRT.value = r ? TV_LEVELS[this._tvLevel] ?? 0 : 0;
   }

@@ -124,7 +124,6 @@ function materials() {
 export const afterlife: SceneDef = {
   id: 'afterlife',
   name: 'Afterlife Resort',
-  mood: 'A flooded arcade beneath a burning violet sky. The water is warm.',
   effects: { pixels: 0, tv: 2, sfx: 0.7 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene();

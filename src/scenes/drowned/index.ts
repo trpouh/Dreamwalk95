@@ -24,7 +24,6 @@ const STROKE = 1.9;
 export const drowned: SceneDef = {
   id: 'drowned',
   name: 'The Drowned Ring',
-  mood: 'A small boat, green water, and something enormous asleep in the dark. It has four eyes.',
   effects: { pixels: 0, tv: 0, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(20, innerWidth / innerHeight, 1, 1200);
@@ -118,8 +117,9 @@ export const drowned: SceneDef = {
 
     return {
       scene, camera, player,
+      get goal() { return day ? '' : works.done ? 'The ring is open. Go in' : `Wake the ring's four eyes  ·  ${works.awake} of 4`; },
       get hint() { return holding >= 0 ? 'A D TURN THE LAMP  ·  E LET GO' : 'A D POLE  ·  W S FAR SIDE, NEAR SIDE  ·  SHIFT HARDER  ·  E USE'; },
-      post: { grain: 0, film: 0.45, fringe: 0, vignette: 0.12, tv: 0, bloom: 0.10, draw: 1 },
+      post: { grain: 0, film: 0.45, fringe: 0, vignette: 0.12, tv: 0, bloom: 0.10, oil: 0.8 },
       music: 'drowned',
       loading: kit.ready,
       debug: { works, pos, vel, raft, theta, cam, place, anglesFrom, get holding() { return holding; }, get end() { return end; }, get day() { return day; }, get turn() { return turn; } },

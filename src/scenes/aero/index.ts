@@ -45,7 +45,6 @@ function ring(radii: (a: number) => number[], y: (r: number, a: number) => numbe
 export const aeroGardens: SceneDef = {
   id: 'aero',
   name: 'Aero Gardens',
-  mood: 'Glass towers, green lawns, a bright blue lake. The future, as promised in 2006.',
   effects: { pixels: 0, tv: 0, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     prepareShared();

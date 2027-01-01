@@ -28,7 +28,6 @@ const ease = (t: number) => t * t * (3 - 2 * t);
 export const horns: SceneDef = {
   id: 'horns',
   name: 'Winter Station',
-  mood: 'Two giant horns over a black sea, in falling snow. Someone left the lights on.',
   effects: { pixels: 0, tv: 0, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene();
@@ -72,7 +71,7 @@ export const horns: SceneDef = {
 
     const player = new Player(camera, world, { walk: 4.0, sprint: 7.4, jump: 4.6, smoothSteps: true });
     const machines = new Machines(ctx.audio);
-    let door = 0, blast = -1, answer = false, nextBlast = 0, now = 0, told = -9, where = -1;
+    let door = 0, blast = -1, answer = false, nextBlast = 0, now = 0, told = -9, where = -1, sounded = false;
 
     player.onStep = () => {
       const { x, y, z } = player.pos, w = world.indoors(x, y, z);
@@ -84,6 +83,7 @@ export const horns: SceneDef = {
 
     const sound = () => {
       blast = 0;
+      sounded = true;
       answer = false;
       nextBlast = now + 150 + Math.random() * 90;
       hornBlast(ctx.audio, 1, world.indoors(player.pos.x, player.pos.y, player.pos.z) === 1 ? 0.5 : 1);
@@ -103,12 +103,14 @@ export const horns: SceneDef = {
 
     return {
       scene, camera, player, loading,
+      get goal() { return sounded ? '' : 'Find the lever that sounds the horn'; },
       hint: 'WASD MOVE  ·  E USE  ·  THE LIFT GOES UP INTO THE HORN',
       post: { grain: 0.3, fringe: 0, vignette: 0.3, tv: 0, bloom: 0.55, edgeFringe: 1 },
       music: 'winterStation',
       debug: { world, lift, sound, shared, ready: () => loaded && veil < 0.01 },
       enter() {
         lift.reset();
+        sounded = false;
         door = 0;
         blast = -1;
         nextBlast = now + 50;

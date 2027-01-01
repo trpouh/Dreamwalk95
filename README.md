@@ -82,13 +82,13 @@ buildings, music and sound effects are all generated in code when the game
 runs. There are three exceptions. The glass hand is an imported model (MIT licence,
 see [CREDITS.md](CREDITS.md)). Winter Station, Mushroom Hollow, the clouds and
 the reader in the Reading Room, and the models of Amber Hills, The Drowned Ring, A Thousand
-Steeples and The Spillway are built ahead of time by our own [Blender](https://www.blender.org) scripts in `tools/`. The Drowned Ring uses three photographed surfaces from
+Steeples and The Spillway are built ahead of time by our own [Blender](https://www.blender.org) scripts in `tools/`. The Drowned Ring and The Spillway use photographed surfaces, and one photographed morning, from
 [Poly Haven](https://polyhaven.com) (CC0).
 
 | Command | What it does |
 |---|---|
 | `npm run dev` | development server with live reload |
-| `npm test` | check the rules of the Night Ferry, The Drowned Ring and The Spillway |
+| `npm test` | check the rules of the Night Ferry, The Drowned Ring and The Spillway, and the woven piano parts |
 | `npm run build` | type-check and build into `dist/` |
 | `npm run preview` | serve that build locally |
 

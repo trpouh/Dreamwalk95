@@ -22,6 +22,8 @@ export interface GameScene {
   post: PostFX;
   /** The controls, always on screen while you play. May change as you go. */
   hint?: string;
+  /** What there is to do, if anything: one quiet line in the corner. '' once it is done. */
+  goal?: string;
   /** Id of the soundtrack preset in audio/presets (see audio/presets/index.ts). */
   music: string;
   /** Resets the player to the start position. Called each time the scene is entered. */
@@ -42,8 +44,6 @@ export interface GameScene {
 export interface SceneDef {
   id: string;
   name: string;
-  /** One-line mood description (shown in the menu). */
-  mood: string;
   /** This scene's default effect settings; the player can change them per scene. */
   effects?: Partial<SceneEffects>;
   create(ctx: SceneContext): GameScene;

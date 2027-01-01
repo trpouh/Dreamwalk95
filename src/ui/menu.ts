@@ -2,7 +2,7 @@ import { h, win } from './dom';
 import type { SceneDef } from '../scenes/types';
 
 /**
- * Title screen: a small list of worlds, and beside it the name and mood of the
+ * Title screen: a small list of worlds, and beside it the name of the
  * selected one, which plays live behind it (see main.ts).
  */
 
@@ -18,13 +18,12 @@ export interface MenuHandlers {
 }
 
 export function mainMenu(defs: SceneDef[], selected: SceneDef, hd: MenuHandlers): HTMLDivElement {
-  const name = h('h2', {}), mood = h('p', {});
+  const name = h('h2', {});
   let at = Math.max(0, defs.indexOf(selected));
   const mark = (i: number) => {
     at = i;
     worlds.forEach((b, k) => b.classList.toggle('on', k === i));
     name.textContent = defs[i].name;
-    mood.textContent = defs[i].mood;
   };
   const worlds: HTMLElement[] = defs.map((d, i) => {
     const show = () => { mark(i); hd.preview(d); };
@@ -47,7 +46,7 @@ export function mainMenu(defs: SceneDef[], selected: SceneDef, hd: MenuHandlers)
   return h<HTMLDivElement>('div.menu', {},
     h('h1', {}, 'Dreamwalk 95'),
     list,
-    h('div.about', { 'aria-live': 'polite' }, name, mood),
+    h('div.about', { 'aria-live': 'polite' }, name),
     h('div.links', {}, ...(hd.resume ? [link('Resume', hd.resume)] : []), link('Settings', hd.settings), link('Credits', hd.credits)),
   );
 }
@@ -65,13 +64,13 @@ export function creditsWindow(close: () => void, blip: () => void): HTMLDivEleme
   const a = (href: string, text: string) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
   return win('About / Credits', [
     h('p', { style: 'margin:0 0 10px;font-size:13px' },
-      'Dreamwalk 95: everything is made in code (textures, models, music, sound), except the glass hand and three photographed surfaces.'),
+      'Dreamwalk 95: everything is made in code (textures, models, music, sound), except the glass hand, five photographed surfaces and one photographed morning.'),
     h('p', { style: 'margin:0 0 6px;font-size:13px' }, h('b', {}, 'Glass hand model')),
     h('p', { style: 'margin:0 0 10px;font-size:12px;line-height:1.5' },
       '"generic-hand" from ', a('https://github.com/immersive-web/webxr-input-profiles/tree/main/packages/assets/profiles/generic-hand', 'WebXR Input Profiles'),
       ', © 2019 Amazon, ', a('https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/assets/LICENSE.md', 'MIT License'),
       '. Material replaced with a custom glass shader and re-posed at runtime.'),
-    h('p', { style: 'margin:0 0 10px;font-size:12px;line-height:1.5' }, 'Concrete, plaster and bark in The Drowned Ring and The Spillway: ', a('https://polyhaven.com/textures', 'Poly Haven'), ', CC0.'),
+    h('p', { style: 'margin:0 0 10px;font-size:12px;line-height:1.5' }, 'Concrete, plaster, bark, rusting paint and the morning in The Drowned Ring and The Spillway: ', a('https://polyhaven.com', 'Poly Haven'), ', CC0.'),
     h('p', { style: 'margin:0;font-size:11px;color:#3c3466' }, 'Full license texts: CREDITS.md'),
     h('div.row', {}, h('button.btn', { click: () => { blip(); close(); } }, 'OK')),
   ], 'small');

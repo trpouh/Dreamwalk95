@@ -4,11 +4,12 @@ import { Player } from '../../core/player';
 import { door, footstep, plateStep, slide } from '../../audio/sfx';
 import { caption } from '../../ui/caption';
 import { Kit } from '../shared/kit';
+import { depthFirst } from '../shared/real';
 import { drift } from '../shared/particles';
 import { buildShaft } from './build';
 import { Gates, type Trouble } from './gates';
 import { BRIDGE, BURST_AT, GATE_AT, LEVER, LOG, PORTAL, SPARE, START, STATION, SWITCH_AT, at } from './layout';
-import { U, material } from './look';
+import { SKY, U, material, shade } from './look';
 import { ShaftWorld } from './world';
 import type { GameScene, SceneContext, SceneDef } from '../types';
 
@@ -20,12 +21,13 @@ const TROUBLES: readonly Trouble[] = ['none', 'power', 'wheel', 'flood'];
 const WHY = { power: 'NO POWER. THERE IS A SWITCH ALONG THE WALL', wheel: 'THE WHEEL IS GONE. ONE HANGS IN THE STATION', flood: 'TOO MUCH WATER' } as const;
 const SAID = ['One. It sounds lower now.', 'Two. You can hear yourself walk.', 'Three. The burst pipe has gone quiet.', 'Four. Only the lever is left.'];
 const KEYS = 'WASD WALK  ·  MOUSE LOOK  ·  SHIFT RUN  ·  E USE';
+/** Windows must not hide what is behind them. */
+const isGlass = (o: THREE.Object3D) => (o as THREE.Mesh).geometry.getAttribute('aFace').getZ(0) === 2;
 type Thing = 'gate0' | 'gate1' | 'gate2' | 'gate3' | 'switch' | 'spare' | 'log' | 'lever' | 'morning';
 
 export const spillway: SceneDef = {
   id: 'spillway',
   name: 'The Spillway',
-  mood: 'A waterfall as old as anyone remembers. Somewhere there is a switch for it.',
   effects: { pixels: 0, tv: 0, sfx: 0.9 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.08, 700);
@@ -33,6 +35,8 @@ export const spillway: SceneDef = {
     const drops = drift({ count: 700, size: 30, velocity: [-0.8, -2.2, 0.5], color: 0xc8dce6, px: 5, opacity: 0.35 });
     scene.background = new THREE.Color(0.5, 0.63, 0.63);
     scene.add(...parts.objects, drops.points);
+    // shadows of everything that stands still, as soon as it is there
+    const lit = kit.ready.then(() => { shade.bake(ctx.renderer, parts.still, SKY, new THREE.Vector3(0, 20, 0), 92, 4096); scene.add(...parts.still, ...parts.still.flatMap((g) => g.children.filter((m) => !isGlass(m)).map(depthFirst))); });
 
     const player = new Player(camera, world, { walk: 4.0, sprint: 7.4, jump: 4.6, eye: 1.68, smoothSteps: true });
     player.onStep = () => (player.pos.y < -1 ? plateStep(ctx.audio) : footstep(ctx.audio, true));
@@ -63,10 +67,11 @@ export const spillway: SceneDef = {
 
     return {
       scene, camera, player,
-      get hint() { return `${KEYS}  ·  ${end >= 0 ? 'THE WATER IS OFF' : gates.armed ? 'PULL THE LEVER' : `GATES ${gates.closed} / 4`}`; },
-      post: { grain: 0, film: 0.7, fringe: 0, vignette: 0.42, tv: 0, bloom: 0.45, paint: 1 },
+      hint: KEYS,
+      get goal() { return end >= 0 ? (player.pos.x > BRIDGE.x3 + 1 && player.pos.y < -2 ? '' : 'See what the water was hiding') : gates.armed ? 'Pull the lever in the station' : `Shut the four gates on the great pipe  ·  ${gates.closed} of 4`; },
+      post: { grain: 0, film: 0.5, fringe: 0, vignette: 0.34, tv: 0, bloom: 0.4, edgeFringe: 0.7 },
       music: 'spillway',
-      loading: kit.ready,
+      loading: lit,
       debug: { gates, world, parts, at, get end() { return end; }, place(x: number, y: number, z: number, lx: number, lz: number, pitch = 0) { player.pos.set(x, y, z); player.vel.set(0, 0, 0); player.yaw = Math.atan2(x - lx, z - lz); player.pitch = pitch; } },
       enter() {
         gates.reset(); end = -1; power = told = shake = groan = 0; seen = hinted = false; told0 = -1;

@@ -54,7 +54,6 @@ function coral(b: Builder, m: THREE.Material, x: number, y: number, z: number, s
 export const lostWater: SceneDef = {
   id: 'lostwater',
   name: 'Lost Water Sanctuary',
-  mood: 'A sunken temple in midnight water, lit by orange coral.',
   effects: { pixels: 0, tv: 1, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene();

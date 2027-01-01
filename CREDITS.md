@@ -16,6 +16,15 @@ photographed surfaces in The Drowned Ring and The Spillway.
 - **License:** CC0 (public domain), no attribution required
 - **Changes:** saved again at lower JPEG quality; coloured and mixed by the game's shaders
 
+## Surfaces and the morning: `public/textures/spillway-*.jpg`
+
+- **Assets:** `concrete_layers_02` (`concrete`), `dirty_concrete` (`worn`), `rusty_metal_04` (`metal`), and the panorama
+  `rolling_hills` (`morning`)
+- **Source:** Poly Haven, <https://polyhaven.com>
+- **License:** CC0 (public domain), no attribution required
+- **Changes:** made smaller and saved as JPEG; contact shadows multiplied into the colour; relief and roughness packed into one
+  picture; the panorama cropped around the sun
+
 ## Hand model: `public/models/hand-right.glb`
 
 - **Asset:** "generic-hand" (right hand), from the WebXR Input Profiles

@@ -8,13 +8,15 @@ const put = <T extends THREE.Object3D>(o: T, deg: number, r: number, y: number):
 
 export interface Parts {
   objects: THREE.Object3D[];
+  /** What never moves, and so throws the shadows. */
+  still: THREE.Group[];
   /** The round gates, their wheels, the water in the gaps. */
   blades: THREE.Group[]; wheels: THREE.Group[]; jets: THREE.Mesh[];
   spare: THREE.Group; handle: THREE.Group; lever: THREE.Group; burst: THREE.Mesh; falls: THREE.Mesh[];
 }
 
 export function buildShaft(kit: Kit): Parts {
-  const objects: THREE.Object3D[] = ['wall', 'pipe', 'walk', 'low', 'station', 'inside', 'bridges', 'portal'].map((n) => kit.part(n));
+  const still = ['wall', 'pipe', 'walk', 'low', 'station', 'inside', 'bridges', 'portal'].map((n) => kit.part(n)), objects: THREE.Object3D[] = [...still];
   const blades = GATE_AT.map((g) => put(kit.part('blade'), g, PIPE.r, PIPE.y));
   const stands = GATE_AT.map((g, i) => put(kit.part('stand', 30 + i), g, 53.6, 0));
   const wheels = GATE_AT.map((g) => put(kit.part('wheel'), g, 53.2, 1.2));
@@ -36,7 +38,7 @@ export function buildShaft(kit: Kit): Parts {
   const falls = [0, 1, 2].map((n) => new THREE.Mesh(curtain(FALL.r - n * 1.6), fallMaterial(n + 1, [0.17, 0.07, -0.05][n])));
   falls.forEach((m, n) => { m.frustumCulled = false; m.renderOrder = 4 - n; });
 
-  const dice = rng(6), n = 46, spots = new Float32Array(n * 4);
+  const dice = rng(6), n = 54, spots = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) { const a = Math.PI * (0.62 + 0.86 * dice()), r = FALL.r + 1 + 9 * dice(); spots.set([FALL.x + Math.cos(a) * r, i % 4 ? -68 + 42 * dice() : -32 + 24 * dice(), FALL.z + Math.sin(a) * r, 16 + 24 * dice()], i * 4); }
   const puff = new THREE.InstancedBufferGeometry(); puff.instanceCount = n;
   const quad = new THREE.PlaneGeometry(1, 1); puff.setIndex(quad.index); puff.setAttribute('position', quad.getAttribute('position')); puff.setAttribute('aAt', new THREE.InstancedBufferAttribute(spots, 4));
@@ -53,7 +55,7 @@ export function buildShaft(kit: Kit): Parts {
   lamp(2, BRIDGE.x0 - 0.4, 3.9, BRIDGE.z, 2.6);
   [-30, -14, 14, 29, 56, 62, 76, 90, 101].forEach((deg, i) => { const [x, z] = at(deg, 54.6); lamp(3 + i, x, 3.6, z, 2.4); });
   lamp(12, S.x - S.a - 0.8, S.low + 2.4, S.z, 1.4); lamp(13, S.x + S.a + 0.8, S.low + 2.4, S.z, 1.4);
-  return { objects, blades, wheels, jets, spare, handle, lever, burst, falls };
+  return { objects, still, blades, wheels, jets, spare, handle, lever, burst, falls };
 }
 
 /** A sheet of water on an upright cylinder, rounded over at the top. uv: metres round it from its left edge, height. */

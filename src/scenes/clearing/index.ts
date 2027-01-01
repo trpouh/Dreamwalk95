@@ -26,7 +26,6 @@ const FEET = 41;
 export const clearing: SceneDef = {
   id: 'clearing',
   name: 'The Clearing',
-  mood: 'A sunny slope in a dark wood, in big pixels. Lie there, or climb until you can see out.',
   effects: { pixels: 0, tv: 0, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     const light = new Light();
@@ -234,6 +233,7 @@ export const clearing: SceneDef = {
 
     return {
       scene: stage.scene, camera, player,
+      get goal() { return found.has('perch') ? '' : 'Climb until you can see out over the wood'; },
       hint: 'A D MOVE  ·  SPACE JUMP  ·  S DROP DOWN  ·  W STEP BETWEEN ROWS  ·  E LIE DOWN',
       post: { grain: 0, fringe: 0, vignette: 0.06, tv: 0 },
       music: 'clearing',
