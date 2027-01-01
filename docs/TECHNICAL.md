@@ -60,7 +60,7 @@ src/
                        plastic, sea), prints.ts (signs, the board), build.ts (the ship),
                        story.ts (who goes, who returns, and when)
     drowned/           The Drowned Ring: layout.ts (positions), works.ts (the rules), look.ts
-                       (the painted light, water, beams), build.ts (ring, towers, lamps, reeds),
+                       (light, materials, water, beams), plates.ts (machinery walls, photo textures), build.ts (ring, towers, lamps, reeds),
                        boat.ts (boat and ferryman), birds.ts
     graveyard/         the original moonlit graveyard
     cloudkeys/         keycaps (instanced, floating-route generator), the glass
@@ -284,7 +284,11 @@ optional PS1 mode, grain and a vignette.
   eye it woke, and the birds that sleep on one eye (their lamp scares them off first).
 - **The view** is a long lens (20 degrees) from the side, widened on narrow screens. Holding a lamp pulls the camera
   back until the whole ring is in view.
-- **All light is one function**, `light()` in `look.ts`: a gap in the dark that stays, a weaker one that goes with the boat,
+- **Like a matte painting:** photographed concrete, plaster and bark (CC0, `public/textures`) on simple shapes, under
+  one hard light from the left. Faces that miss it get only soft light. `plates()` draws the machinery on the walls once as a height
+  map and stores its hard light, soft light and paint. The opening view (`START`) follows a reference picture: a low
+  camera, and only one side of the ring in view. Keep it that way when you move things.
+- **All light is one function**, `light()` in `look.ts`: a pool that stays, a weaker one that goes with the boat,
   four beams, four eyes, the open gate, and daylight (`uDay`).
 - **Beams** turn only in the picture plane. `aim()` gives them depth from the eyes they are nearest to, so a
   beam that looks right also lands on the eye.

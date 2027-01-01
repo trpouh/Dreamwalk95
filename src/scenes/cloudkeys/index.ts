@@ -116,7 +116,7 @@ export const cloudKeys: SceneDef = {
 
     return {
       scene, camera, player,
-      hint: 'LAND ON A KEY OR PRESS E TO PLAY IT',
+      hint: 'WASD WALK  ·  SPACE JUMP  ·  LAND ON A KEY OR PRESS E TO PLAY IT',
       // smooth, full-res image under the shared CRT/VHS pass (strength set in Settings)
       post: { grain: 0, fringe: 0, vignette: 0.35, tv: 0, bloom: 0.45 },
       music: 'cloudKeys',

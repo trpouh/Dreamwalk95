@@ -40,7 +40,7 @@ export class Birds {
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
   private e = new THREE.Euler();
-  private s = new THREE.Vector3(1, 1, 1);
+  private s = new THREE.Vector3(1, 1, 1).multiplyScalar(0.72);
   constructor(readonly flocks: readonly Flock[]) {
     const n = flocks.reduce((a, k) => a + k.birds.length, 0), g = new THREE.BufferGeometry();
     // body, tail, two wings of two parts; x forward; the last number is how far out on the wing

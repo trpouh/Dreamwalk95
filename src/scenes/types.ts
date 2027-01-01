@@ -20,7 +20,7 @@ export interface GameScene {
   player: Player;
   /** Post-processing look while this scene is on screen. */
   post: PostFX;
-  /** Short hint shown for a few seconds after entering. */
+  /** The controls, always on screen while you play. May change as you go. */
   hint?: string;
   /** Id of the soundtrack preset in audio/presets (see audio/presets/index.ts). */
   music: string;

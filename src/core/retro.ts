@@ -31,6 +31,8 @@ export interface PostFX {
   bloom?: number;
   /** Barely-there chromatic fringe at the screen edges only, in pixels. */
   edgeFringe?: number;
+  /** Fine, soft film grain, strongest in the shadows (0 = off). */
+  film?: number;
 }
 
 /** "TV effect" setting levels (off / low / medium / high) -> shader intensity. */
@@ -91,7 +93,7 @@ const blitFrag = /* glsl */ `
   uniform vec2 uRes;
   uniform vec2 uScreen;
   uniform float uDither;
-  uniform float uGrain, uFringe, uVignette, uTV, uTime, uBloom, uEdgeFringe, uCRT;
+  uniform float uGrain, uFringe, uVignette, uTV, uTime, uBloom, uEdgeFringe, uCRT, uFilm;
   varying vec2 vUv;
 
   float bayer4(vec2 p) {
@@ -105,6 +107,14 @@ const blitFrag = /* glsl */ `
     p = fract(p * vec2(443.897, 441.423));
     p += dot(p, p.yx + 19.19);
     return fract((p.x + p.y) * p.x);
+  }
+
+  float grainAt(ivec2 p, uint t) { uvec2 q = uvec2(p) * uvec2(1597334673u, 3812015801u); uint n = (q.x ^ q.y ^ (t * 2654435769u)) * 1597334673u; n ^= n >> 15; n *= 2246822519u; n ^= n >> 13; n *= 3266489917u; n ^= n >> 16; return float(n >> 8) / 16777216.0; }
+  /** Grains about a pixel and a half wide, close to a bell curve. */
+  float film() {
+    vec2 p = gl_FragCoord.xy / max(1.0, uScreen.y / 900.0); ivec2 i = ivec2(floor(p)); vec2 f = fract(p); uint t = uint(floor(uTime * 12.0)); float s = 0.0;
+    for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) { ivec2 q = i + ivec2(x, y); s += (grainAt(q, 1u) + grainAt(q, t + 2u) - 1.0) * (x == 0 ? 1.0 - f.x * 0.5 : 0.5 + f.x * 0.5) * (y == 0 ? 1.0 - f.y * 0.5 : 0.5 + f.y * 0.5); }
+    return s * 0.5;
   }
 
   /** Two golden-angle rings of taps: slight softness + a glow around bright areas. */
@@ -163,6 +173,7 @@ const blitFrag = /* glsl */ `
       float live = hash(px + floor(uTime * 12.0) * 13.7) - 0.5;
       c += (paper * 0.7 + live * 0.5) * 0.09 * uGrain;
     }
+    if (uFilm > 0.0) c += film() * uFilm * 0.085 * (1.0 - 0.45 * smoothstep(0.15, 0.7, c.g));
     if (uTV > 0.0) {
       // light analog-TV layer: fine screen-res noise, faint scanlines and a
       // slow rolling brightness band
@@ -298,6 +309,7 @@ export class RetroRenderer {
         uBloom: { value: 0 },
         uEdgeFringe: { value: 0 },
         uCRT: { value: 0 },
+        uFilm: { value: 0 },
         uScreen: { value: new THREE.Vector2(1, 1) },
       },
       depthTest: false,
@@ -357,6 +369,7 @@ export class RetroRenderer {
     u.uVignette.value = r ? this.post.vignette : this.post.vignette * 0.5;
     u.uBloom.value = r ? this.post.bloom ?? 0 : 0;
     u.uEdgeFringe.value = r ? this.post.edgeFringe ?? 0 : 0;
+    u.uFilm.value = r ? this.post.film ?? 0 : 0;
     u.uCRT.value = r ? TV_LEVELS[this._tvLevel] ?? 0 : 0;
   }
 

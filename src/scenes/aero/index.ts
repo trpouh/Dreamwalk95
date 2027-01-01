@@ -200,7 +200,7 @@ export const aeroGardens: SceneDef = {
 
     return {
       scene, camera, player,
-      hint: 'WALK, SWIM, POP THE BUBBLES',
+      hint: 'WASD WALK, SWIM  ·  SPACE JUMP, UP  ·  C DIVE  ·  POP THE BUBBLES',
       post: { grain: 0, fringe: 0, vignette: 0.1, tv: 0, bloom: 0.22 },
       music: 'aeroGardens',
       debug: { world: boxes, bubbles },

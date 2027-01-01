@@ -121,7 +121,7 @@ export const hollow: SceneDef = {
 
     return {
       scene, camera, player, loading,
-      hint: 'F LANTERN  ·  E READ  ·  BE STILL IN THE DARK',
+      hint: 'WASD WALK  ·  F LANTERN  ·  E READ  ·  BE STILL IN THE DARK',
       post: { grain: 0.35, fringe: 0, vignette: 0.42, tv: 0, bloom: 0.55, edgeFringe: 1 },
       music: 'hollow',
       debug: { world, hunt, shared, player, TRACES, keepsakes, get lit() { return lit; }, get ending() { return ending; }, get drawn() { return drawn; } },

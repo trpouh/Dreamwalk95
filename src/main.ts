@@ -81,7 +81,6 @@ let current: GameScene | null = null;
 /** World shown behind the menu. */
 let preview: SceneDef = SCENES[0];
 let previewTimer = 0;
-let hintTimer = 0;
 let viewer: HandViewer | null = null;
 
 /** Debug hand viewer (J or ?debug=hand): the glass hand alone, with orbit controls. */
@@ -106,10 +105,8 @@ function showUI(node: Node | null): void {
   (el?.querySelector<HTMLElement>('[data-focus]') ?? el?.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
 }
 
-function hint(text: string, seconds = 0): void {
-  hintEl.textContent = text;
-  window.clearTimeout(hintTimer);
-  if (seconds) hintTimer = window.setTimeout(() => (hintEl.textContent = ''), seconds * 1000);
+function hint(text: string): void {
+  if (hintEl.textContent !== text) hintEl.textContent = text;
 }
 
 const blip = () => audio.blip();
@@ -198,8 +195,6 @@ function enterWorld(def: SceneDef): void {
     audio.play(s.music);
     showUI(null);
     state = 'play';
-    if (!input.locked) hint('CLICK TO PLAY');
-    else if (s.hint) hint(s.hint, 6);
   });
 }
 
@@ -209,7 +204,6 @@ document.addEventListener('pointerlockchange', () => {
       state = 'play';
       audio.events = true;
       showUI(null);
-      hint(current?.hint ?? '', current?.hint ? 5 : 0);
     }
   } else if (state === 'play') {
     openPause();
@@ -286,6 +280,8 @@ function frame(now: number) {
   const playing = state === 'play' && current;
   audio.setMuffled(!!playing && playing.player.headUnder);
   promptEl.textContent = playing ? playing.prompt?.() ?? '' : '';
+  // the controls stay on screen; some worlds change them as you go
+  if (playing) hint(input.locked ? playing.hint ?? '' : 'CLICK TO PLAY');
   hud.textContent = state === 'play'
     ? `[P] PS1 ${retro.ps1 ? 'ON' : 'OFF'}   [M] SOUND ${audio.isMuted || !audio.running ? 'OFF' : 'ON'}${settings.retro ? '' : '   RETRO OFF'}`
     : '';

@@ -63,7 +63,7 @@ export const graveyard: SceneDef = {
 
     return {
       scene, camera, player,
-      hint: 'FOLLOW THE PATH UP THE HILL',
+      hint: 'WASD WALK  ·  SHIFT RUN  ·  FOLLOW THE PATH UP THE HILL',
       post: { grain: 0, fringe: 0, vignette: 0.45, tv: 0 },
       music: 'darkAmbient',
       enter() { player.spawn(START, lookAt); },

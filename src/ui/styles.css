@@ -157,6 +157,8 @@ canvas#game {
 }
 #nowplaying.on { opacity: 1; transform: none; }
 #nowplaying.dim { opacity: 0.4; transform: none; }
+/* the controls stay on screen: on narrow windows they go above the song title */
+@media (max-width: 1100px) { #hint { bottom: 46px; padding: 0 12px; font-size: 12px; letter-spacing: 1px; } }
 
 /* ---- transitions ---- */
 #fade {

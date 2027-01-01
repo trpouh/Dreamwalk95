@@ -184,7 +184,7 @@ export const ferry: SceneDef = {
       scene, camera, player,
       get hint() {
         return story.stage === 'calm' ? `YOUR TICKET: SEAT ${seatName(YOURS)}  ·  WASD WALK  ·  SHIFT HURRY  ·  E USE, SIT DOWN`
-          : story.stage === 'glass' ? 'GIVE BACK WHAT THEY LEFT  ·  LOOK AT THE WINDOWS' : story.stage === 'home' ? `YOUR TICKET: SEAT ${seatName(YOURS)}` : '';
+          : story.stage === 'glass' ? 'GIVE BACK WHAT THEY LEFT  ·  LOOK AT THE WINDOWS  ·  E TAKE, PUT DOWN' : `${story.stage === 'home' ? `YOUR TICKET: SEAT ${seatName(YOURS)}  ·  ` : ''}WASD WALK  ·  SHIFT HURRY  ·  E USE, SIT DOWN`;
       },
       post: { grain: 0.5, fringe: 0, vignette: 0.42, tv: 0, bloom: 0.38 },
       music: 'ferry',

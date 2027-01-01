@@ -275,7 +275,7 @@ export const readingRoom: SceneDef = {
 
     return {
       scene, camera, player, loading,
-      hint: 'THE LAST PAGE IS WRITTEN  ·  E CLOSE THE BOOK',
+      hint: 'WASD WALK  ·  E BOOKS, SIT  ·  SPACE NEXT LINE  ·  A BACK',
       post: { grain: 0.16, fringe: 0, vignette: 0.16, tv: 0, bloom: 0.16 },
       music: 'readingRoom',
       debug: { world, weather, shared, open, act, target, state: () => ({ phase, seat, held, ready, spread: open.finished }), books },

@@ -234,7 +234,7 @@ export const clearing: SceneDef = {
 
     return {
       scene: stage.scene, camera, player,
-      hint: 'A D MOVE  ·  SPACE JUMP  ·  S DROP DOWN  ·  E LIE DOWN',
+      hint: 'A D MOVE  ·  SPACE JUMP  ·  S DROP DOWN  ·  W STEP BETWEEN ROWS  ·  E LIE DOWN',
       post: { grain: 0, fringe: 0, vignette: 0.06, tv: 0 },
       music: 'clearing',
       debug: { walker, stage, light, found, level: { GATES, FINDS, PERCH, BEAMS, SLOPE } },

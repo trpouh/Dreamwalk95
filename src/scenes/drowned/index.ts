@@ -7,8 +7,8 @@ import { bell, fmNote, mtof, noiseBurst } from '../../audio/synth';
 import { Birds, Flock } from './birds';
 import { Boat } from './boat';
 import { buildLamp, buildRing, buildWorld, eyeAt } from './build';
-import { GLASS, LAMPS, LAMP_Y, RAFT, REACH, RING, ROOST, STUMPS } from './layout';
-import { K, TRAIL, U, beamMaterial, buildSky, mesh, water } from './look';
+import { GLASS, LAMPS, LAMP_Y, RAFT, REACH, RING, ROOST, START, STUMPS } from './layout';
+import { K, TRAIL, U, beamMaterial, buildSky, prepare, mesh, water } from './look';
 import { Works } from './works';
 import { loft, ring as oval } from '../shared/loft';
 import type { GameScene, SceneContext, SceneDef } from '../types';
@@ -18,7 +18,7 @@ import type { GameScene, SceneContext, SceneDef } from '../types';
  * from the side through a long lens. Wake the ring's four eyes with four old
  * lamps, and it turns. The rules are in works.ts.
  */
-const DIST = 72, LOOK = 2.6 * (Math.PI / 180);
+const DIST = 72, LOOK = 6.3 * (Math.PI / 180);
 const STROKE = 1.9;
 
 export const drowned: SceneDef = {
@@ -35,18 +35,19 @@ export const drowned: SceneDef = {
     trailMap.minFilter = trailMap.magFilter = THREE.LinearFilter;
     U.tTrail.value = trailMap;
 
+    prepare();
     const ring = buildRing(), lamps = LAMPS.map((_, i) => buildLamp(i)), boat = new Boat();
-    const sea = mesh(new THREE.PlaneGeometry(900, 420).rotateX(-Math.PI / 2).translate(0, 0, 70), water);
+    const sea = mesh(new THREE.PlaneGeometry(1100, 520).rotateX(-Math.PI / 2).translate(0, 0, 60), water);
     const glass = mesh(loft([oval(0, 0.35, -0.05, 0.5, 0.5), oval(0, 0.35, 0.05, 0.5, 0.5)], K.lens, 24, 4));
     const beams = LAMPS.map((_, i) => { const m = mesh(new THREE.PlaneGeometry(1, 1, 24, 1).translate(0.5, 0.5, 0), beamMaterial(i)); m.renderOrder = 5; return m; });
     const rope = mesh(loft([oval(0, 0, 0, 0.03), oval(0, 0.5, 0, 0.03), oval(0, 1, 0, 0.03)], K.wood, 6));
     const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-    const guides = new Flock(13, 0, V(-36, LAMP_Y + 1.25, -13), V(1.15, 0, 0.5), false, 5.35), sleepers = new Flock(15, 40, V(0, 0, 0), V(2.2, 1.7, 0.3));
-    const birds = new Birds([guides, sleepers, new Flock(17, 70, V(-17, 20, -22), V(13, 6, 9), true), new Flock(9, 110, V(14, 21, -26), V(6, 6, 8), true)]);
+    const guides = new Flock(13, 0, V(LAMPS[1].x, LAMP_Y + 1, -13), V(1.15, 0, 0.5), false, 5.35), sleepers = new Flock(15, 40, V(0, 0, 0), V(1.9, 0.35, 0.3));
+    const birds = new Birds([guides, sleepers, new Flock(17, 70, V(0, 21, -22), V(5, 3.4, 9), true), new Flock(9, 110, V(21.5, 25, -26), V(2, 2.6, 6), true)]);
     scene.add(buildSky(), ring, ...buildWorld(), ...lamps.map((l) => l.group), sea, boat.group, glass, rope, birds.mesh, ...beams);
 
     const works = new Works(LAMPS.map((l) => l.trouble), ROOST);
-    const pos = V(0, 0, 0), vel = V(0, 0, 0), raft = V(0, 0, 0), eye = V(0, 0, 0), tmp = V(0, 0, 0), cam = { x: 8, z: 0, zoom: 1 };
+    const pos = V(0, 0, 0), vel = V(0, 0, 0), raft = V(0, 0, 0), eye = V(0, 0, 0), tmp = V(0, 0, 0), cam = { x: START.view, z: 0, zoom: 1 };
     const theta = [0, 0, 0, 0], glow = [0, 0, 0, 0], wake = [0, 0, 0, 0];
     let yaw = 0, want = 0, q = 0, effort = 0, face = 1, holding = -1, target = 1, turn = 0, spin = 0, end = -1, day = 0, level = 0, told = 0, time = 0, knocked = 0, leaving = false;
     const live = () => { const c = ctx.audio.ctx; return c && c.state === 'running' ? c : null; };
@@ -95,14 +96,14 @@ export const drowned: SceneDef = {
       }
     };
     const follow = (dt: number) => {
-      let x = pos.x + 8 * face, zoom = 1, z = 0;
-      if (holding >= 0) { x = lampAt(holding).x * 0.44; zoom = 2.25 + 0.006 * Math.abs(lampAt(holding).x); }
-      else if (end >= 0 && end < 17) { x = pos.x * 0.35; zoom = 2.3 + Math.abs(pos.x) * 0.012; }
+      let x = pos.x + (START.view - START.x) * face, zoom = 1, z = 0;
+      if (holding >= 0) { x = lampAt(holding).x * 0.44; zoom = 2.55 + 0.004 * Math.abs(lampAt(holding).x); }
+      else if (end >= 0 && end < 17) { x = pos.x * 0.35; zoom = 2.6 + Math.abs(pos.x) * 0.008; }
       else if (pos.z < -11) { z = pos.z + 11; x = pos.x * 0.6; zoom = 1 - 0.18 * smoothstep(-15, -60, pos.z); }
       const s = 1 - Math.exp(-(holding >= 0 || (end >= 0 && end < 22) ? 0.75 : 1.1) * dt);
       cam.x += (x - cam.x) * s; cam.zoom += (zoom - cam.zoom) * s; cam.z += (z - cam.z) * s;
-      camera.position.set(cam.x, 6.5 * cam.zoom ** 0.8, DIST * cam.zoom + cam.z);
-      camera.rotation.set(LOOK + 0.006 * (cam.zoom - 1), 0, 0);
+      camera.position.set(cam.x, 2.15 + 1.6 * Math.max(0, cam.zoom - 1), DIST * cam.zoom + cam.z);
+      camera.rotation.set(LOOK + 0.002 * (cam.zoom - 1), 0, 0);
       // keep the width of the picture on narrow screens
       const fov = clamp(20 * Math.sqrt(1.6 / camera.aspect), 20, 34);
       if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
@@ -118,13 +119,13 @@ export const drowned: SceneDef = {
 
     return {
       scene, camera, player,
-      get hint() { return holding >= 0 ? 'A D TURN THE LAMP  ·  E LET GO' : works.done ? '' : 'A D POLE  ·  W S FAR SIDE, NEAR SIDE  ·  SHIFT HARDER  ·  E USE'; },
-      post: { grain: 1.25, fringe: 0, vignette: 0.42, tv: 0, bloom: 0.45 },
+      get hint() { return holding >= 0 ? 'A D TURN THE LAMP  ·  E LET GO' : 'A D POLE  ·  W S FAR SIDE, NEAR SIDE  ·  SHIFT HARDER  ·  E USE'; },
+      post: { grain: 0, film: 1, fringe: 0, vignette: 0.12, tv: 0, bloom: 0.22 },
       music: 'drowned',
       debug: { works, pos, vel, raft, theta, cam, place, anglesFrom, get holding() { return holding; }, get end() { return end; }, get day() { return day; }, get turn() { return turn; } },
       enter() {
         works.reset();
-        place(0, -1.5);
+        place(START.x, -1.5);
         raft.set(RAFT.x, 0, RAFT.z);
         LAMPS.forEach((l, i) => { theta[i] = l.from; glow[i] = wake[i] = 0; });
         yaw = want = q = effort = turn = spin = day = level = knocked = time = told = 0;
@@ -132,8 +133,8 @@ export const drowned: SceneDef = {
         age.fill(0);
         glass.visible = true;
         glass.position.set(GLASS.x, 0, GLASS.z);
-        Object.assign(cam, { x: 8, z: 0, zoom: 1 });
-        sleepers.home(eyeAt(ROOST, 0, V(0, 0, 0)).add(V(0, 2.1, 0.2)), true);
+        Object.assign(cam, { x: START.view, z: 0, zoom: 1 });
+        sleepers.home(eyeAt(ROOST, 0, V(0, 0, 0)).add(V(0, 1.55, 0.2)), true);
         guide(true);
       },
       prompt() {
@@ -201,7 +202,7 @@ export const drowned: SceneDef = {
           const l = LAMPS[holding], left = l.to > l.from ? 1 : -1, lo = Math.min(l.from, l.to), hi = Math.max(l.from, l.to), angles = anglesFrom(holding), on = works.under(theta[holding], angles);
           // heavy, and it drags a little where an eye is
           theta[holding] = clamp(theta[holding] + (-dx - dz * left) * (on >= 0 ? 0.10 : 0.30) * dt, lo, hi);
-          if (active) { const r = works.rest(holding, works.under(theta[holding], angles), dt); if (r === 'birds') { sleepers.home(V(56, 41.5, -45)); unfurl(ctx.audio); unfurl(ctx.audio); } else if (r === 'woke') { theta[holding] = angles[on] ?? theta[holding]; wakeEye(); } }
+          if (active) { const r = works.rest(holding, works.under(theta[holding], angles), dt); if (r === 'birds') { sleepers.home(V(56, 23.9, -44)); unfurl(ctx.audio); unfurl(ctx.audio); } else if (r === 'woke') { theta[holding] = angles[on] ?? theta[holding]; wakeEye(); } }
         }
         LAMPS.forEach((l, i) => {
           const s = works.lamps[i], g = lamps[i], on = holding === i || s.eye >= 0 ? 1 : theta[i] !== l.from ? 0.35 : 0;
@@ -238,10 +239,10 @@ export const drowned: SceneDef = {
             if (!leaving) return;
             leaving = false;
             day = 1;
-            place(0, -1.5);
+            place(START.x, -1.5);
             yaw = want = 0; face = 1;
             age.fill(0);
-            Object.assign(cam, { x: 8, z: 0, zoom: 1 });
+            Object.assign(cam, { x: START.view, z: 0, zoom: 1 });
           }, 1.6);
         }
 
