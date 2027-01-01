@@ -25,7 +25,7 @@ export const SPARE = [-9.5, -1.5, -19.0] as const;
 export const LEVER = [-2.7, 1, -25] as const;
 export const LOG = [-7.5, 1, -20.6] as const;
 /** The falling water: part of an upright cylinder. */
-export const FALL = { x: 46, z: -22, r: 42, top: 84 } as const;
+export const FALL = { x: 46, z: -22, r: 42, top: 54 } as const;
 /** What it hides: a round gate in front of the wall, turned towards the axis by `turn`. */
 export const PORTAL = { x: 35, y: 9, z: -25, r: 15, turn: 0.62 } as const;
 export const START = { angle: -25, r: 51.6 } as const;

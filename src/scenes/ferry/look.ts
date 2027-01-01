@@ -20,6 +20,8 @@ export const U = {
   uVend: { value: 1 },
   /** How clearly the windows show the room. */
   uGlass: { value: 0 },
+  /** 0..1: the far light comes closer, at last. */
+  uNear: { value: 0 },
   /** The lamps along the deck. */
   uBulk: { value: 1 },
   /** The seats seen from above: what stands between the floor and the ceiling. */
@@ -52,7 +54,14 @@ const COMMON = /* glsl */ `
     return c * (0.7 + 0.6 * fbm(d.xz / (y + 0.25) * 1.2 + uTime * 0.004));
   }
   /** The one light: a point, a breath of haze round it. */
-  vec3 lone(vec3 d) { float a = distance(d, normalize(vec3(${f(FAR.x)}, ${f(FAR.y)}, ${f(FAR.z)}))); return vec3(1.0, 0.74, 0.40) * (3.2 * smoothstep(0.0021, 0.0011, a) + 0.05 * exp(-a * 70.0) + 0.012 * exp(-a * 14.0)) * (0.93 + 0.07 * sin(uTime * 0.7)); }
+  uniform float uNear;
+  /** A harbour: what the one light turns into once the ship may land. */
+  vec3 harbour(vec3 d) {
+    vec3 F = normalize(vec3(${f(FAR.x)}, ${f(FAR.y)}, ${f(FAR.z)})), T = normalize(vec3(-F.z, 0.0, F.x)), c = vec3(0.0);
+    for (int i = 0; i < 14; i++) { float k = float(i) - 6.5, h = fract(k * 0.377 + 5.0); float a = distance(d, normalize(F + T * (k * 0.030 + 0.012 * sin(k * 9.0)) * uNear + vec3(0.0, (0.002 + 0.018 * h * h) * uNear, 0.0))); c += mix(vec3(1.0, 0.70, 0.36), vec3(0.75, 0.88, 1.0), step(0.72, h)) * (2.2 * smoothstep(0.0018, 0.0008, a) + 0.035 * exp(-a * 90.0)); }
+    return c * smoothstep(0.05, 0.5, uNear);
+  }
+  vec3 lone(vec3 d) { float a = distance(d, normalize(vec3(${f(FAR.x)}, ${f(FAR.y)}, ${f(FAR.z)}))); return vec3(1.0, 0.74, 0.40) * (3.2 * smoothstep(0.0021, 0.0011, a / (1.0 + 3.0 * uNear)) + 0.05 * exp(-a * 70.0 / (1.0 + uNear)) + 0.012 * exp(-a * 14.0)) * (0.93 + 0.07 * sin(uTime * 0.7)); }
 `;
 
 const LIT = /* glsl */ `
@@ -269,7 +278,7 @@ export function buildSky(): THREE.Mesh {
   const m = mesh(skyTriangle(), new THREE.ShaderMaterial({
     depthWrite: false, uniforms: U,
     vertexShader: SKY_VERTEX,
-    fragmentShader: `varying vec3 vD; ${COMMON} void main() { vec3 d = vD; d.y -= d.x * uLean.x + d.z * uLean.y; d = normalize(d); gl_FragColor = vec4(film(night(d) + lone(d)) + (hash(gl_FragCoord.xy + fract(uTime) * 90.0) - 0.5) / 200.0, 1.0); }`,
+    fragmentShader: `varying vec3 vD; ${COMMON} void main() { vec3 d = vD; d.y -= d.x * uLean.x + d.z * uLean.y; d = normalize(d); gl_FragColor = vec4(film(night(d) + lone(d) + (uNear > 0.0 ? harbour(d) : vec3(0.0))) + (hash(gl_FragCoord.xy + fract(uTime) * 90.0) - 0.5) / 200.0, 1.0); }`,
   }));
   m.renderOrder = 1;
   return m;

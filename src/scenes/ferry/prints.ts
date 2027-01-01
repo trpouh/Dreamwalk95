@@ -94,7 +94,7 @@ export class Board {
     const g = this.c.getContext('2d')!;
     g.fillStyle = '#080502'; g.fillRect(0, 0, 512, 160);
     g.font = '700 44px "Courier New", monospace'; g.fillStyle = '#ffa52e';
-    g.fillText(`04:${String(minute).padStart(2, '0')}  VESTERØ`, 18, 50); g.fillText('ARRIVAL  45 MIN', 18, 98); g.fillText(`ON BOARD    ${String(people).padStart(3, '0')}`, 18, 146);
+    g.fillText(`04:${String(minute).padStart(2, '0')}  VESTERØ`, 18, 50); g.fillText(minute < 25 ? `ARRIVAL  ${String(25 - minute).padStart(2, ' ')} MIN` : 'LANDING', 18, 98); g.fillText(`ON BOARD    ${String(people).padStart(3, '0')}`, 18, 146);
     // rows of little lamps
     g.fillStyle = '#080502'; for (let y = 0; y < 160; y += 4) g.fillRect(0, y, 512, 1); for (let x = 0; x < 512; x += 4) g.fillRect(x, 0, 1, 160);
     this.texture.needsUpdate = true;

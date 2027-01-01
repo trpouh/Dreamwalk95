@@ -2,10 +2,12 @@ import * as THREE from 'three';
 import { Player } from '../../core/player';
 import { footstep, plateStep, slide } from '../../audio/sfx';
 import { fmNote, noiseBurst } from '../../audio/synth';
+import { caption } from '../../ui/caption';
 import { depthFirst } from '../shared/real';
 import { bakeTop, build, figure, people } from './build';
 import { BLOCKS, CABIN, DOOR, PANELS, SEA, SEAT, SOULS, START, TV, VENDING, WALL, YOURS, seatName, type Seat, type Thing } from './layout';
 import { U, buildSky, mesh, sea } from './look';
+import { ALL_FOUND, CLOCK, CLUES } from './clues';
 import { Board, printSheet } from './prints';
 import { Story, type StoryEvent } from './story';
 import type { GameScene, SceneContext, SceneDef } from '../types';
@@ -14,7 +16,8 @@ import type { GameScene, SceneContext, SceneDef } from '../types';
  * Night Ferry: an almost empty ship between two islands, some time after four.
  * Nine other passengers, one of them asleep in your seat. Nobody ever sees one
  * of them go. The windows still show them: take back what they left behind, and
- * they return. The rules are in story.ts; this file turns them into a ship.
+ * they return. Until then it never gets to be 04:25: the clock goes back to 04:07,
+ * and voices lead you to what explains it (clues.ts). The rules are in story.ts; this file turns them into a ship.
  */
 const THINGS: Record<Thing, { still: string; name: string; note: string }> = {
   jacket: { still: 'STILL WARM', name: 'THE JACKET', note: 'IT IS STILL WARM. WHOSE IS IT?' },
@@ -94,7 +97,15 @@ export const ferry: SceneDef = {
     const player = new Player(camera, world, { walk: 2.1, sprint: 3.7, jump: 0, eye: 1.62 });
     const LIT = PANELS.map(() => 1), centre = new THREE.Vector3(), turn = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), stare = souls.map(() => 0);
     let seat: Seat | null = null, satFor = 0, sink = 0, note = '', noteT = 0, told = 0, sold = 0, tries = 0, roll = 0, canV = 0;
-    let black = 0, lampsOut = 0, doneAt = 0, ending = false, stepsT = 0, ajarDoor = -1, keepOpen = -1, extra = 0, now = 0;
+    let black = 0, lampsOut = 0, ending = false, stepsT = 0, ajarDoor = -1, keepOpen = -1, extra = 0, now = 0, clock = 0, loops = 0, landed = 0, seenDeck = false;
+    const found = new Set<number>();
+    const clue = () => CLUES.findIndex((c, i) => { if (found.has(i) || inside() !== (Math.abs(c.x) < CABIN.w && c.z < CABIN.z1)) return false; const dx = c.x - player.pos.x, dz = c.z - player.pos.z, d = Math.hypot(dx, dz); camera.getWorldDirection(ahead); return d < c.reach && (dx * ahead.x + dz * ahead.z) / (d * (Math.hypot(ahead.x, ahead.z) || 1) + 1e-6) > 0.55; });
+    /** The nearest thing you have not looked at: the voices come from there. */
+    const lure = () => {
+      let best = Infinity, side = 0;
+      CLUES.forEach((c, i) => { const dx = c.x - player.pos.x, dz = c.z - player.pos.z, d = Math.hypot(dx, dz); if (!found.has(i) && d < best) { best = d; side = (dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / (d + 1e-6); } });
+      return { side, close: 1 / (1 + 0.02 * best * best) };
+    };
     /** The windows show those who are missing. */
     const haunted = () => story.stage === 'glass' || story.stage === 'home';
     const say = (s: string, seconds = 4) => { note = s; noteT = seconds; };
@@ -182,21 +193,29 @@ export const ferry: SceneDef = {
     return {
       scene, camera, player,
       get goal() {
-        const s = story.stage, mine = seatName(YOURS);
-        return s === 'done' ? '' : s === 'alone' ? 'Where is everyone?' : s === 'glass' ? `Give back what they left. The windows know whose it is  ·  ${story.placed} of ${SOULS.filter((q) => q.left).length}` : s === 'home' ? `Take your seat, ${mine}` : `Your ticket says seat ${mine}`;
+        const s = story.stage, mine = seatName(YOURS), time = `04:${String(Math.min(CLOCK.last, CLOCK.from + Math.floor(clock / CLOCK.minute))).padStart(2, '0')}`;
+        if (s === 'done') return seenDeck ? '' : 'Go out on deck and look at the light';
+        if (s === 'home') return `Everybody is back. Take your seat, ${mine}`;
+        if (s === 'glass') return `Nobody lands until everybody is back  ·  ${story.placed} of ${SOULS.filter((q) => q.left).length}`;
+        // it is always nearly there
+        if (s === 'alone') return `${time}  ·  Where is everyone?`;
+        return loops || found.size ? `${time}  ·  Find out why you never land  ·  ${found.size} of ${CLUES.length}` : `${time}  ·  You land at 04:25. Your seat is ${mine}`;
       },
       hint: 'WASD WALK  ·  SHIFT HURRY  ·  E USE, SIT DOWN, PICK UP',
       post: { grain: 0.5, fringe: 0, vignette: 0.42, tv: 0, bloom: 0.38 },
       music: 'ferry',
       debug: {
         world, souls, doors, story, stranger, get inside() { return inside(); }, get seat() { return seat; }, get extra() { return extra; },
+        /** Move the ship's clock, or the landing, on by some seconds. */
+        tickClock(s: number) { clock += s; }, tickLand(s: number) { landed += s; },
         /** Runs the story on as if you looked away all the time. */
         skip(s: number) { for (let t = 0; t < s; t += 0.5) story.tick(0.5, { noticed: () => false, seen: () => true, inside: true }).forEach(happen); },
         teleport(x: number, z: number, yaw: number, pitch = 0) { stand(); player.spawn(new THREE.Vector3(x, -50, z), new THREE.Vector3(x - Math.sin(yaw), 0, z - Math.cos(yaw)), pitch); },
       },
       enter() {
-        sold = noteT = roll = canV = sink = black = lampsOut = doneAt = stepsT = extra = 0;
+        sold = noteT = roll = canV = sink = black = lampsOut = stepsT = extra = 0;
         ajarDoor = keepOpen = -1;
+        clock = loops = landed = U.uNear.value = 0; seenDeck = false; found.clear(); caption('');
         ending = false;
         note = '';
         stand();
@@ -225,6 +244,7 @@ export const ferry: SceneDef = {
         if (r >= 0) { const t = THINGS[SOULS[r].left!]; return story.stage === 'glass' ? `[E] TAKE ${t.name}` : t.still; }
         const s = someone();
         if (s) return on(s.soul, YOURS.x, YOURS.z) && s.now.body.visible ? '[E] WAKE THEM  ·  THEY ARE IN YOUR SEAT' : s.soul.pose === 'sleep' ? '[E] WAKE THEM' : '';
+        if (clue() >= 0) return '[E] LOOK CLOSER';
         return free ? `[E] SIT DOWN  ·  ${seatName(free)}` : '';
       },
       update(dt, t, active) {
@@ -260,6 +280,11 @@ export const ferry: SceneDef = {
             seen: (i) => story.where[i] === 'here' && inside() === (SOULS[i].pose !== 'rail') && clearly(SOULS[i].x, SOULS[i].z),
           }).forEach(happen);
           black = Math.max(0, black - dt);
+          // one minute before it lands, it is 04:07 again
+          if (story.stage !== 'home' && story.stage !== 'done' && (clock += dt) > (CLOCK.last - CLOCK.from + 1) * CLOCK.minute) {
+            clock = 0; loops++; black = Math.max(black, 1.1); ctx.audio.trigger('ferry-again');
+            caption(['04:24. And then it is 04:07.', 'The clock goes back again. Nobody else looks up.', '04:07. You have heard that cough before.', '04:07.'][Math.min(3, loops - 1)], 6);
+          }
           if (stepsT > 0 && inside() && (stepsT -= dt) <= 0) { overhead(); if (story.stage === 'glass') stepsT = 45 + Math.random() * 25; }
           // a door opens, but not while you stand at it
           const q = doors[ajarDoor];
@@ -331,7 +356,14 @@ export const ferry: SceneDef = {
         const ch = U.uChannel.value;
         U.uTv.value.set(...(ch === 0 ? [0.42 * g, 0.38, 0.36 / g] : ch === 1 ? [0.10, 0.20, 0.32] : ch === 2 ? [0.36, 0.36, 0.38] : [0, 0, 0]) as [number, number, number]).multiplyScalar(ch === 2 ? 0.85 + 0.15 * Math.sin(t * 50) : 0.95 + 0.05 * Math.sin(t * 9));
         // the clock stops when something is wrong
-        board.show(story.stage === 'done' ? Math.min(59, 10 + Math.floor((story.clock - doneAt) / 60)) : Math.min(9, 4 + Math.floor(story.clock / 45)), 1 + story.present + extra);
+        const still = story.stage === 'done';
+        if (still && active) {
+          const was = landed; landed += dt;
+          if (was < 6 && landed >= 6) caption('04:25.', 4);
+          if (!inside()) seenDeck = true;
+        }
+        U.uNear.value = still ? THREE.MathUtils.smoothstep(landed, 4, 95) : 0;
+        board.show(still ? 25 + Math.floor(landed / 60) : Math.min(CLOCK.last, CLOCK.from + Math.floor(clock / CLOCK.minute)), 1 + story.present + extra);
         U.uTime.value = t;
         U.uMirror.value = inside() ? 1 : 0;
         if (inside()) reflect(); else faces(0);
@@ -339,7 +371,7 @@ export const ferry: SceneDef = {
         if (active && (t - told > 0.25 || black > 1.6)) {
           told = t;
           const x = player.pos.x, z = player.pos.z, ajar = Math.max(...doors.map((d) => d.open / (1 + 0.3 * Math.hypot(x - d.side * CABIN.w, z - DOOR.z))));
-          ctx.audio.trigger('ferry', { out: inside() ? ajar * 0.7 : 1, tv: 1 / (1 + 0.10 * Math.hypot(x - TV.x, z - TV.z) ** 2), vend: U.uVend.value / (1 + 0.25 * Math.hypot(x + 2, z - CABIN.z1) ** 2), channel: U.uChannel.value, few: gone / story.where.length, dark: +(black > 0) });
+          ctx.audio.trigger('ferry', { out: inside() ? ajar * 0.7 : 1, tv: 1 / (1 + 0.10 * Math.hypot(x - TV.x, z - TV.z) ** 2), vend: U.uVend.value / (1 + 0.25 * Math.hypot(x + 2, z - CABIN.z1) ** 2), channel: U.uChannel.value, few: gone / story.where.length, dark: +(black > 0), glass: +haunted(), done: +(story.stage === 'done' || story.stage === 'home'), ...lure() });
         }
       },
       onKey(code) {
@@ -375,6 +407,9 @@ export const ferry: SceneDef = {
           if (story.take(r)) { thump(); say(THINGS[SOULS[r].left!].note, 5); settle(); }
         } else if (someone()) {
           if (someone()!.soul.pose === 'sleep') say(on(someone()!.soul, YOURS.x, YOURS.z) ? ['THEY DO NOT WAKE. SIT SOMEWHERE ELSE FOR NOW', 'STILL NOTHING. LOOK AROUND, AND COME BACK LATER'][tries++ % 2] : 'THEY DO NOT WAKE. LET THEM SLEEP', 4);
+        } else if (clue() >= 0) {
+          const c = clue(); found.add(c); thump(); ctx.audio.trigger('ferry-read'); caption(CLUES[c].text, 9);
+          if (found.size === CLUES.length) window.setTimeout(() => { if (found.size === CLUES.length) caption(ALL_FOUND, 9); }, 9500);
         } else if (free) {
           seat = free;
           satFor = 0;
@@ -387,7 +422,7 @@ export const ferry: SceneDef = {
             // you close your eyes, and it is an ordinary crossing
             window.setTimeout(() => { if (ending) ctx.fade(() => {
               if (!ending) return;
-              story.finish(); doneAt = story.clock; ending = false; extra = 0; stare.fill(0); stranger.body.visible = false; satFor = 0;
+              story.finish(); ending = false; extra = 0; stare.fill(0); stranger.body.visible = false; satFor = 0;
               settle();
             }, 2.2); }, 2500);
           }

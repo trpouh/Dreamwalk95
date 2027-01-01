@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { rng } from '../../core/noise';
 import type { Kit } from '../shared/kit';
 import { BRIDGE, BURST_AT, FALL, GATE_AT, LEVER, PIPE, PORTAL, SHAFT, SPARE, STATION, SWITCH_AT, at, facing } from './layout';
-import { U, fallMaterial, jetMaterial, morningMaterial, sprayMaterial } from './look';
+import { U, fallMaterial, jetMaterial, morningMaterial, sprayMaterial, tornMaterial } from './look';
 
 const put = <T extends THREE.Object3D>(o: T, deg: number, r: number, y: number): T => { const [x, z] = at(deg, r); o.position.set(x, y, z); o.rotation.y = facing(deg); return o; };
 
@@ -35,19 +35,26 @@ export function buildShaft(kit: Kit): Parts {
   const burst = new THREE.Mesh(tube, jetMaterial());
 
   // the fall: shells of water, one in front of the other
-  const falls = [0, 1, 2].map((n) => new THREE.Mesh(curtain(FALL.r - n * 1.6), fallMaterial(n + 1, [0.17, 0.07, -0.05][n])));
+  const falls = [0, 1].map((n) => new THREE.Mesh(curtain(FALL.r - n * 2.4), fallMaterial(n + 1, [0.12, -0.05][n])));
   falls.forEach((m, n) => { m.frustumCulled = false; m.renderOrder = 4 - n; });
 
-  const dice = rng(6), n = 54, spots = new Float32Array(n * 4);
+  const dice = rng(6), n = 56, spots = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) { const a = Math.PI * (0.62 + 0.86 * dice()), r = FALL.r + 1 + 9 * dice(); spots.set([FALL.x + Math.cos(a) * r, i % 4 ? -68 + 42 * dice() : -32 + 24 * dice(), FALL.z + Math.sin(a) * r, 16 + 24 * dice()], i * 4); }
+  // a few very large ones drift across the shaft in front of everything below
+  for (let i = 42; i < n; i++) { const a = Math.PI * (0.7 + 0.7 * dice()), r = FALL.r + 10 + 26 * dice(); spots.set([FALL.x + Math.cos(a) * r, -62 + 44 * dice(), FALL.z + Math.sin(a) * r, 38 + 26 * dice()], i * 4); }
   const puff = new THREE.InstancedBufferGeometry(); puff.instanceCount = n;
   const quad = new THREE.PlaneGeometry(1, 1); puff.setIndex(quad.index); puff.setAttribute('position', quad.getAttribute('position')); puff.setAttribute('aAt', new THREE.InstancedBufferAttribute(spots, 4));
   const spray = new THREE.Mesh(puff, sprayMaterial); spray.frustumCulled = false; spray.renderOrder = 6;
 
+  const M = 1100, bits = new Float32Array(M * 4);
+  for (let i = 0; i < M; i++) bits.set([Math.PI * (0.42 + 1.05 * dice()), -0.5 + 1.8 * dice() ** 2, dice(), dice()], i * 4);
+  const rain = new THREE.InstancedBufferGeometry(); rain.instanceCount = M; rain.setIndex(quad.index); rain.setAttribute('position', quad.getAttribute('position')); rain.setAttribute('aAt', new THREE.InstancedBufferAttribute(bits, 4));
+  const torn = new THREE.Mesh(rain, tornMaterial); torn.frustumCulled = false; torn.renderOrder = 5;
+
   const morning = new THREE.Mesh(new THREE.CircleGeometry(PORTAL.r + 1, 48).rotateY(-Math.PI / 2), morningMaterial);
   morning.rotation.y = PORTAL.turn;
   morning.position.set(PORTAL.x + 2.5 * Math.cos(PORTAL.turn), PORTAL.y, PORTAL.z - 2.5 * Math.sin(PORTAL.turn));
-  objects.push(...blades, ...stands, ...wheels, ...jets, box, handle, spare, lever, burst, ...falls, spray, morning);
+  objects.push(...blades, ...stands, ...wheels, ...jets, box, handle, spare, lever, burst, ...falls, torn, spray, morning);
 
   // lamps: 0 and 1 are inside the station
   const S = STATION, L = U.uL.value, lamp = (i: number, x: number, y: number, z: number, v: number) => L[i].set(x, y, z, v);

@@ -124,7 +124,13 @@ def wall(plan):
         p.uv = np.stack([p.uv[:, 0] * 2 * math.pi * r, p.v[:, 1]], 1)
         ps.append(p)
         ps.extend(clutter(d, q, y0 + 6, r + 1.0, 4))
-    return bend(ps)
+    # girders over the opening: they cut the light from above into beams
+    over = []
+    for k in range(-4, 5):
+        over.append(tone(box(-60, 125, k * 12.5 - 2.3, 60, 130, k * 12.5 + 2.3, CONCRETE, .3, off=(k, 0)), .8, .3))
+    for x in (-34, -10, 16, 40):
+        over.append(tone(box(x - 1.6, 126, -60, x + 1.6, 129.5, 60, CONCRETE, .2, off=(0, x)), .7, .3))
+    return bend(ps) + over
 
 
 def octagon(r, n=8):
@@ -132,7 +138,7 @@ def octagon(r, n=8):
     return np.cos(a) * r, np.sin(a) * r
 
 
-def tube(s0, s1, y, z, r, t=.8, rust=0.0, inside=False, n=8, step=3.0):
+def tube(s0, s1, y, z, r, t=.8, rust=0.0, inside=False, n=32, step=3.0):
     """A length of the pipe, along s."""
     cy, cz = octagon(r, n)
     rows = np.array([np.stack([np.full(n, s), y + cy, z + cz], 1) for s in np.linspace(s0, s1, max(2, int((s1 - s0) / step) + 1))])
@@ -143,7 +149,7 @@ def tube(s0, s1, y, z, r, t=.8, rust=0.0, inside=False, n=8, step=3.0):
     return tone(p, t, rust)
 
 
-def collar(s0, s1, y, z, r0, r1, t=.85, n=16):
+def collar(s0, s1, y, z, r0, r1, t=.85, n=48):
     ps = [tube(s0, s1, y, z, r1, t, .1, n=n), tube(s0, s1, y, z, r0, t * .35, 0, True, n=n)]
     a = np.linspace(0, 2 * math.pi, n + 1) + math.pi / n
     for s, flip in ((s0, True), (s1, False)):
@@ -155,7 +161,7 @@ def collar(s0, s1, y, z, r0, r1, t=.85, n=16):
 
 
 def pipe(plan):
-    """The great pipe: eight sides, heavy collars, and gaps where a gate can come down."""
+    """The great pipe: heavy collars, and gaps where a gate can come down."""
     d, ps, q = np.random.default_rng(3), [], plan['PIPE']
     y, r, z = q['y'], q['radius'], R - q['r']
     cuts = [s_of(g) for g in plan['GATE_AT']]
@@ -168,10 +174,10 @@ def pipe(plan):
                 k = d.integers(3)
                 h = [tone(box(-1.3, -.9, -.3, 1.3, .9, .45, CONCRETE, .08, off=(s, 2)), .9, .5), paint(box(-.8, -.5, .4, .8, .5, .55, 0, .05), STEEL)]
                 e = (-.6, .18, .95)[k] + math.pi / 8
-                ps += [p.move(0, 0, r * .93).turn('x', -e + .3).move(s + 3.4, y, z) for p in h]
+                ps += [p.move(0, 0, r * .985).turn('x', -e + .3).move(s + 3.4, y, z) for p in h]
             ps.append(tone(box(s - .5, y - r - 1.5, z - 7, s + 1.0, y - r + 1.2, z + 2.6, CONCRETE, .15), .6, .5))
         for off, rr in ((.5, .16), (.95, .1), (1.3, .22)):
-            line = [(s, y + r * .93 + .25, z + 1.2 * off) for s in np.linspace(a + 2, b - 2, 12)]
+            line = [(s, y + r + .2, z + 1.2 * off) for s in np.linspace(a + 2, b - 2, 12)]
             ps.append(pipe_run(line, rr, STEEL, 6))
     for c in cuts:
         for s, w in ((c - q['gap'] / 2 - 2.4, 2.9), (c + q['gap'] / 2 - .5, 2.9)):
@@ -219,10 +225,10 @@ def walkway(plan):
         m = (s + e) / 2
         if gap(m, .2):
             continue
-        t = .78 + .2 * d.random()
+        t = .84 + .1 * d.random()
         ps.append(tone(box(s + .03, -.6, inner - .05, e - .03, .78, inner + .32, CONCRETE, .05, off=(s, 3)), t, .25))
         if not gap(m, 2.2):     # sloping slabs outside, each a little different
-            o, rust = d.uniform(-.05, .08), float(max(0, d.normal(.55, .35)))
+            o, rust = d.uniform(-.05, .08), float(max(0, d.normal(.38, .22)))
             sl = [(inner + .3, .62 + o), (inner + 2.6, -2.1 + o), (inner + 3.9, -4.6 + o), (inner + 3.9, -5.4), (inner + 1.5, -5.2), (inner + .3, -1)]
             rows = [[(x, y, z) for z, y in sl] for x in (s + .07, e - .07)]
             p = skin(rows, CONCRETE, True, True, None, False)

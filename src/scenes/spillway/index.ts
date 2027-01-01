@@ -36,7 +36,7 @@ export const spillway: SceneDef = {
     scene.background = new THREE.Color(0.5, 0.63, 0.63);
     scene.add(...parts.objects, drops.points);
     // shadows of everything that stands still, as soon as it is there
-    const lit = kit.ready.then(() => { shade.bake(ctx.renderer, parts.still, SKY, new THREE.Vector3(0, 20, 0), 92, 4096); scene.add(...parts.still, ...parts.still.flatMap((g) => g.children.filter((m) => !isGlass(m)).map(depthFirst))); });
+    const lit = kit.ready.then(() => { shade.bake(ctx.renderer, parts.still, SKY, new THREE.Vector3(0, 35, 0), 125, 4096); scene.add(...parts.still, ...parts.still.flatMap((g) => g.children.filter((m) => !isGlass(m)).map(depthFirst))); });
 
     const player = new Player(camera, world, { walk: 4.0, sprint: 7.4, jump: 4.6, eye: 1.68, smoothSteps: true });
     player.onStep = () => (player.pos.y < -1 ? plateStep(ctx.audio) : footstep(ctx.audio, true));
@@ -69,7 +69,7 @@ export const spillway: SceneDef = {
       scene, camera, player,
       hint: KEYS,
       get goal() { return end >= 0 ? (player.pos.x > BRIDGE.x3 + 1 && player.pos.y < -2 ? '' : 'See what the water was hiding') : gates.armed ? 'Pull the lever in the station' : `Shut the four gates on the great pipe  ·  ${gates.closed} of 4`; },
-      post: { grain: 0, film: 0.5, fringe: 0, vignette: 0.34, tv: 0, bloom: 0.4, edgeFringe: 0.7 },
+      post: { grain: 0, film: 0.5, fringe: 0, vignette: 0.34, tv: 0, bloom: 0.4, edgeFringe: 0.7, contact: 1 },
       music: 'spillway',
       loading: lit,
       debug: { gates, world, parts, at, get end() { return end; }, place(x: number, y: number, z: number, lx: number, lz: number, pitch = 0) { player.pos.set(x, y, z); player.vel.set(0, 0, 0); player.yaw = Math.atan2(x - lx, z - lz); player.pitch = pitch; } },
@@ -81,7 +81,7 @@ export const spillway: SceneDef = {
         for (const f of parts.falls) f.visible = true;
         parts.lever.rotation.z = 0.5;
         const s = where(START.angle, START.r, 0);
-        player.spawn(new THREE.Vector3(s.x, -49.9, s.z), new THREE.Vector3(-11, 0, -30), 0.06);
+        player.spawn(new THREE.Vector3(s.x, -49.9, s.z), new THREE.Vector3(-11, 0, -30), 0.11);
         caption('');
       },
       prompt() {

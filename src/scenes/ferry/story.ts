@@ -19,15 +19,15 @@ export interface View {
 
 export const TIMES = {
   /** Before the first one goes. */
-  calm: 120,
+  calm: 80,
   /** From one to the next, shorter each time. */
-  gap: (gone: number) => 28 - 2 * gone,
+  gap: (gone: number) => 23 - 2 * gone,
   /** Extra wait for somebody you have not seen yet. */
-  patience: 40,
+  patience: 25,
   /** How long a place must be out of view. */
   unseen: 1.2,
   /** Alone before the lights go out. */
-  alone: 20,
+  alone: 14,
 };
 
 export class Story {

@@ -35,6 +35,8 @@ export interface PostFX {
   film?: number;
   /** Short strokes of oil paint along the shapes (0 = off). */
   oil?: number;
+  /** Soft shade where surfaces meet, found from the depth of the picture (0 = off). */
+  contact?: number;
   /** An old print: hard blacks and whites, uneven development, scratches and dust (0 = off). */
   photo?: number;
 }
@@ -94,6 +96,9 @@ const blitVert = /* glsl */ `
 
 const blitFrag = /* glsl */ `
   uniform sampler2D tScene;
+  uniform highp sampler2D tDepth;
+  uniform vec4 uLens;
+  uniform float uContact;
   uniform vec2 uRes;
   uniform vec2 uScreen;
   uniform float uDither;
@@ -141,6 +146,16 @@ const blitFrag = /* glsl */ `
     return mix(texture2D(tScene, uv).rgb, c, uOil);
   }
 
+  /** Where a point of the picture lies, in metres from the eye. uLens: half the width and height at one metre, near, far. */
+  vec3 place(vec2 uv) { uv = (floor(uv * uRes) + 0.5) / uRes; float d = texture2D(tDepth, uv).r, z = uLens.z * uLens.w / (uLens.w - d * (uLens.w - uLens.z)); return vec3((uv * 2.0 - 1.0) * uLens.xy * z, -z); }
+  float contact(vec2 uv) {
+    vec3 p = place(uv); float z = -p.z; if (z > 60.0) return 1.0;
+    vec2 t = 1.0 / uRes; vec3 r = place(uv + vec2(t.x, 0.0)) - p, l = p - place(uv - vec2(t.x, 0.0)), u = place(uv + vec2(0.0, t.y)) - p, b = p - place(uv - vec2(0.0, t.y)), n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(b.z) ? u : b));
+    float turn = grainAt(ivec2(gl_FragCoord.xy), uint(uTime * 60.0)) * 6.2832, s = 0.0, reach = min(1.5, 0.35 + z * 0.06);
+    for (int i = 0; i < 14; i++) { float k = (float(i) + 0.5) / 14.0, a = turn + float(i) * 2.39996; vec3 v = place(uv + vec2(cos(a), sin(a)) * k * reach / (z * 2.0 * uLens.xy)) - p; float q = dot(v, v); s += max(dot(v, n) - 0.012 * z * 0.25 - 0.01, 0.0) / (q + 0.03) * smoothstep(reach * reach * 2.0, 0.0, q); }
+    return mix(pow(max(0.0, 1.0 - s * 0.11 * reach), 1.4), 1.0, smoothstep(22.0, 60.0, z));
+  }
+
   /** Two golden-angle rings of taps: slight softness + a glow around bright areas. */
   vec3 bloom(vec3 c, vec2 uv, float amount) {
     vec3 near = vec3(0.0), far = vec3(0.0);
@@ -184,6 +199,7 @@ const blitFrag = /* glsl */ `
     } else {
       c = uOil > 0.0 ? oiled(uv) : texture2D(tScene, uv).rgb;
     }
+    if (uContact > 0.0) c *= mix(1.0, contact(uv), uContact * texture2D(tScene, uv).a * (1.0 - smoothstep(0.70, 0.92, grey(c))));
     if (uBloom > 0.0) c = bloom(c, uv, uBloom);
     if (uDither > 0.5) {
       vec2 px = floor(vUv * uRes);
@@ -351,6 +367,9 @@ export class RetroRenderer {
         uCRT: { value: 0 },
         uFilm: { value: 0 },
         uOil: { value: 0 },
+        uContact: { value: 0 },
+        tDepth: { value: null },
+        uLens: { value: new THREE.Vector4(1, 1, 0.1, 100) },
         uPhoto: { value: 0 },
         uScreen: { value: new THREE.Vector2(1, 1) },
       },
@@ -395,6 +414,14 @@ export class RetroRenderer {
 
   setPost(fx: PostFX): void {
     this.post = { ...fx };
+    // the depth is only kept for worlds that ask for it
+    if (!!fx.contact !== !!this.target.depthTexture) {
+      this.target.depthTexture?.dispose();
+      this.target.depthTexture = fx.contact ? new THREE.DepthTexture(this.target.width, this.target.height, THREE.UnsignedIntType) : null;
+      this.blit.uniforms.tDepth.value = this.target.depthTexture;
+      this.target.dispose();
+      this.resizeTarget();
+    }
     this.applyUniforms();
   }
 
@@ -412,6 +439,7 @@ export class RetroRenderer {
     u.uBloom.value = r ? this.post.bloom ?? 0 : 0;
     u.uEdgeFringe.value = r ? this.post.edgeFringe ?? 0 : 0;
     u.uFilm.value = r ? this.post.film ?? 0 : 0;
+    u.uContact.value = r && !this.pixelated ? this.post.contact ?? 0 : 0;
     u.uOil.value = r ? this.post.oil ?? 0 : 0;
     u.uPhoto.value = r ? this.post.photo ?? 0 : 0;
     u.uCRT.value = r ? TV_LEVELS[this._tvLevel] ?? 0 : 0;
@@ -437,8 +465,8 @@ export class RetroRenderer {
     this.renderer.setSize(cw, ch, false);
     this.blit.uniforms.uScreen.value.set(cw, ch);
     const fine = this._retro && this._pixels === 1;
-    const ih = this.pixelated ? INTERNAL_HEIGHT : Math.min(ch, fine ? 720 : 1440);
-    const samples = this.pixelated ? 0 : 4; // jagged edges belong to the big-pixel look only
+    const ih = this.pixelated ? INTERNAL_HEIGHT : Math.min(ch, fine ? 720 : this.post.contact ? 1200 : 1440);
+    const samples = this.pixelated ? 0 : this.post.contact ? 2 : 4; // jagged edges belong to the big-pixel look only; costly worlds make do with less
     if (this.target.samples !== samples) {
       this.target.samples = samples;
       this.target.dispose();
@@ -455,6 +483,7 @@ export class RetroRenderer {
 
   render(scene: THREE.Scene, camera: THREE.Camera, time = 0): void {
     this.blit.uniforms.uTime.value = time;
+    if (camera instanceof THREE.PerspectiveCamera) { const y = Math.tan((camera.fov * Math.PI) / 360); this.blit.uniforms.uLens.value.set(y * camera.aspect, y, camera.near, camera.far); }
     this.renderer.setRenderTarget(this.target);
     this.renderer.render(scene, camera);
     this.renderer.setRenderTarget(null);

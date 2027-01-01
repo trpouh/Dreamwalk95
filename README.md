@@ -36,7 +36,7 @@ Sound starts with your first click or key press.
 | **A Thousand Steeples** | An old black-and-white photograph you can walk into. A man in a hat, the snowy ridges of a cathedral, and a city of spires in the fog. Ring the five bells and see what the fog does, and who comes out into the court below. |
 | **Amber Hills** | Golden grass, a horse, and a tower with its top in the clouds. Play your pipe to five standing stones and the tower lets you in. The quickest way down is to jump and spread your cloak. |
 | **Two Moons** | A white palace beside a frozen plain. Take a flame from the golden hall and carry it from lamp to lamp to the dark drum before the wind blows it out. |
-| **Night Ferry** | Four in the morning on an almost empty ship between two islands. Somebody is asleep in your seat, a television plays to nobody, and out on deck there is black water and one light far away. After a while, notice who is missing. Look at the windows, and bring everyone back. |
+| **Night Ferry** | Four in the morning on an almost empty ship between two islands. Somebody is asleep in your seat, a television plays to nobody, and out on deck there is black water and one light far away. You land at 04:25, but the clock keeps going back to 04:07. Search the ship for the reason, notice who is missing, and bring everyone back. |
 | **The Drowned Ring** | A small painted boat on green water, and something enormous asleep in the dark. Four old lamps stand in the swamp, each with something wrong with it. Follow the white birds, and wake the ring's four eyes. |
 | **The Spillway** | You keep a waterfall as old as anyone remembers, in a concrete shaft without an end. It can be turned off. Shut the four gates on the great pipe, pull the lever in the station, and see what it was hiding. |
 | **The Reading Room** | Your life's work is finished. Close it, find its place on the shelf, then take down a book of poems and sit. The sky follows what you read. |
@@ -88,7 +88,7 @@ Steeples and The Spillway are built ahead of time by our own [Blender](https://w
 | Command | What it does |
 |---|---|
 | `npm run dev` | development server with live reload |
-| `npm test` | check the rules of the Night Ferry, The Drowned Ring and The Spillway, and the woven piano parts |
+| `npm test` | check the rules of the Night Ferry, The Drowned Ring and The Spillway, and the woven music and voices |
 | `npm run build` | type-check and build into `dist/` |
 | `npm run preview` | serve that build locally |
 

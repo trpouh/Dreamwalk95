@@ -51,6 +51,9 @@ export const U = {
   ...shade.uniforms,
 };
 
+/** Water takes itself out of the picture's alpha: the contact shade (core/retro.ts) must not draw what lies behind it. */
+const CLEAR = { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor } as const;
+
 export const AIR = /* glsl */ `
   uniform float uTime, uFlow, uCut, uDay, uGate[4], uPower, uIn; uniform vec4 uL[${LIGHTS}];
   const vec3 SKY = vec3(${f(SKY.x)}, ${f(SKY.y)}, ${f(SKY.z)}), KEY = vec3(1.55, 2.10, 2.35);
@@ -58,7 +61,8 @@ export const AIR = /* glsl */ `
   vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
   /** Light to film: soft shoulder, real blacks. */
   vec3 expose(vec3 c) { c = max(c, 0.0) * 1.25; c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
-  float dither(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+  /** Different in every picture, so that the eye averages it like grain. */
+  float dither(vec2 p) { p += 5.588238 * mod(floor(uTime * 60.0), 64.0); return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
   float lit1(vec3 w) { vec3 p = (uSunMat * vec4(w, 1.0)).xyz; if (any(lessThan(p, vec3(0.0))) || any(greaterThan(p, vec3(1.0)))) return 1.0; return step(p.z - 0.0008, texelFetch(tSun, ivec2(p.xy * vec2(textureSize(tSun, 0))), 0).r); }
   /** What the mist itself gives off at a height, without direct light. */
   vec3 mist(vec3 p) {
@@ -68,10 +72,10 @@ export const AIR = /* glsl */ `
   }
   float haze(vec3 p, float d) { float deep = smoothstep(0.0, -75.0, p.y), by = exp(-length(p.xz - vec2(6.0, -30.0)) * 0.03) * uFlow; return 1.0 - exp(-pow(d * (0.0072 + 0.011 * deep + 0.005 * by) * (1.0 - 0.25 * uDay), 1.35)); }
   /** Share of the way to w that lies in the light from above. */
-  float shafts(vec3 w) { float s = 0.0, j = dither(gl_FragCoord.xy); for (int i = 0; i < 6; i++) s += lit1(mix(cameraPosition, w, (float(i) + j) / 6.0)); return s / 6.0; }
+  float shafts(vec3 w) { float s = 0.0, j = dither(gl_FragCoord.xy); for (int i = 0; i < 8; i++) s += lit1(mix(cameraPosition, w, (float(i) + j) * 0.125)); return s * 0.125; }
   vec3 through(vec3 c, vec3 w, float much) {
     vec3 e = w - cameraPosition; float d = length(e), h = haze(w, d) * much; if (h < 0.02) return c;
-    float ahead = dot(e / d, SKY), s = shafts(w); return mix(c, mist(w) * 0.72 + KEY * (1.0 - 0.8 * uDay) * vec3(0.9, 1.0, 1.0) * s * (0.030 + 0.045 * pow(0.5 + 0.5 * ahead, 3.0)) * smoothstep(-70.0, 20.0, w.y), h);
+    float ahead = dot(e / d, SKY), s = shafts(w); return mix(c, mist(w) * 0.72 + KEY * (1.0 - 0.8 * uDay) * vec3(0.9, 1.0, 1.0) * s * (0.050 + 0.070 * pow(0.5 + 0.5 * ahead, 3.0)) * smoothstep(-70.0, 20.0, w.y), h);
   }
 `;
 
@@ -116,7 +120,7 @@ export const material = new THREE.ShaderMaterial({
         c *= mix(0.72, 1.12, clamp(vCol.r, 0.0, 1.2)) * mix(vec3(0.86, 0.97, 1.03), vec3(1.03, 1.0, 0.92), noise(p * vec2(0.08, 0.05) + 7.0));
         // what water has done: soot, lime, rust and algae, all running down
         vec2 run = vec2(p.x + 0.25 * noise(p * vec2(0.7, 0.35)), p.y); float side = 1.0 - flat1;
-        float patchy = fbm(p * vec2(0.16, 0.07) + 21.0), a = noise(vec2(run.x * 0.55, run.y * 0.045)) * 0.42 + noise(vec2(run.x * 2.3 + 9.0, run.y * 0.09)) * 0.22 + noise(vec2(run.x * 9.0, run.y * 0.22)) * 0.10 + patchy * 0.30, b = noise(vec2(run.x * 0.8 + 60.0, run.y * 0.050)) * 0.40 + noise(vec2(run.x * 3.7 + 20.0, run.y * 0.10)) * 0.20 + noise(vec2(run.x * 12.0, run.y * 0.25)) * 0.10 + fbm(p * vec2(0.22, 0.10) + 50.0) * 0.32;
+        float patchy = fbm(p * vec2(0.16, 0.07) + 21.0), a = noise(vec2(run.x * 0.55, run.y * 0.085)) * 0.42 + noise(vec2(run.x * 2.3 + 9.0, run.y * 0.17)) * 0.22 + noise(vec2(run.x * 9.0, run.y * 0.22)) * 0.10 + patchy * 0.30, b = noise(vec2(run.x * 0.8 + 60.0, run.y * 0.095)) * 0.40 + noise(vec2(run.x * 3.7 + 20.0, run.y * 0.19)) * 0.20 + noise(vec2(run.x * 12.0, run.y * 0.25)) * 0.10 + fbm(p * vec2(0.22, 0.10) + 50.0) * 0.32;
         float soot = smoothstep(0.50, 0.72, a) * side; c *= mix(vec3(1.0), vec3(0.24, 0.25, 0.25), soot * 0.72);
         float lime = smoothstep(0.64, 0.80, b) * side * (1.0 - soot); c = mix(c, vec3(0.44, 0.44, 0.40), lime * 0.28);
         float rust = smoothstep(0.62, 0.86, b * 0.72 + 0.34 * clamp(vCol.g, 0.0, 1.0) + 0.10 * mid) * side; c = mix(c, c * vec3(0.95, 0.50, 0.27) + vec3(0.030, 0.010, 0.003), rust * 0.62);
@@ -139,7 +143,7 @@ export const material = new THREE.ShaderMaterial({
       } else if (k == 2 && oct < 8.0) { float s = noise(vec2(vUv.x * 2.3, vUv.y * 1.2) + vW.y); glow = mix(vec3(0.95, 0.36, 0.09), vec3(1.7, 0.80, 0.28), s) * (0.35 + 0.65 * smoothstep(0.35, 0.55, noise(vUv * vec2(3.1, 2.2) + 9.0))); }
       else if (k == 2) { float on = 0.55 + 0.6 * noise(floor(vW.zy * 1.3) + 3.0); glow = vec3(1.0, 0.50, 0.17) * on * (0.5 + 0.5 * smoothstep(0.0, 0.3, fract(vUv.y * 1.1))); }
       else if (k == 3) {
-        vec3 orange = vec3(4.2, 1.55, 0.38), teal = vec3(0.55, 3.0, 2.1); c = vec3(0.05); int g = id >= 30 ? id - 30 : id - 10;
+        vec3 orange = vec3(4.4, 2.1, 0.80), teal = vec3(0.55, 3.0, 2.1); c = vec3(0.05); int g = id >= 30 ? id - 30 : id - 10;
         if (id >= 30 || (id >= 10 && id < 14)) { float s = uGate[g]; glow = s >= 1.0 ? teal : orange * (s > 0.0 ? 0.35 + 0.65 * step(0.5, fract(uTime * 2.5)) : 1.0); if (g == 1 && uPower < 0.5) glow *= 0.01; }
         else if (id == 21) glow = mix(vec3(2.4, 0.10, 0.04) * (0.35 + 0.65 * step(0.5, fract(uTime * 0.7))), teal, uPower);
         else if (id == 7) glow = vec3(0.20, 0.75, 0.52) * (0.15 + 0.55 * step(0.35, noise(vec2(vW.z * 9.0, floor(uTime * 3.0)))));
@@ -155,8 +159,8 @@ export const material = new THREE.ShaderMaterial({
       all += c * sky * open * out1 + c * gold * (max(dot(n, g), 0.0) + 0.10) * mix(0.4, 1.0, ao) + gloss(n, v, g, f0, max(rough, 0.2)) * gold * 0.5;
       vec3 r = reflect(-v, n); float fr = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0) * (1.0 - rough * 0.8); all += mirror(r, rough) * fr * (1.0 - rough * 0.65) * open * out1 * mix(0.5, 1.2, smoothstep(-60.0, 60.0, vW.y));
       // indoors: lamplight that has bounced off wood and paint
-      all += c * vec3(0.95, 0.52, 0.25) * (0.55 + 0.25 * n.y) * open * room + c * uDay * vec3(0.5, 0.33, 0.18) * room;
-      for (int i = 0; i < ${LIGHTS}; i++) { vec3 q = uL[i].xyz - vW; float r2 = dot(q, q); if (r2 > 260.0 || uL[i].w <= 0.0) continue; bool indoors = i < 2; if (indoors != (room > 0.5)) continue; vec3 l = q / sqrt(r2), w = vec3(3.1, 1.28, 0.36) * uL[i].w * (indoors ? 1.9 : 0.8) / (0.35 + r2 * 0.55) * (1.0 - r2 / 260.0) * mix(0.35, 1.0, ao); all += c * w * (0.12 + 0.88 * max(dot(n, l), 0.0)) + gloss(n, v, l, f0, max(rough, 0.14)) * w; }
+      all += c * vec3(0.80, 0.56, 0.36) * (0.55 + 0.25 * n.y) * open * room + c * uDay * vec3(0.5, 0.33, 0.18) * room;
+      for (int i = 0; i < ${LIGHTS}; i++) { vec3 q = uL[i].xyz - vW; float r2 = dot(q, q); if (r2 > 260.0 || uL[i].w <= 0.0) continue; bool indoors = i < 2; if (indoors != (room > 0.5)) continue; vec3 l = q / sqrt(r2), w = (indoors ? vec3(2.5, 1.45, 0.72) : vec3(2.8, 1.38, 0.52)) * uL[i].w * (indoors ? 1.9 : 0.8) / (0.35 + r2 * 0.55) * (1.0 - r2 / 260.0) * mix(0.35, 1.0, ao); all += c * w * (0.12 + 0.88 * max(dot(n, l), 0.0)) + gloss(n, v, l, f0, max(rough, 0.14)) * w; }
       gl_FragColor = vec4(expose(through(all + glow, vW, k == 3 ? 0.55 : 1.0)), 1.0);
     }`,
 });
@@ -164,7 +168,7 @@ export const material = new THREE.ShaderMaterial({
 /** Water that falls: it leaves the lip as a smooth sheet, gathers speed, and tears into comets of spray. */
 export function fallMaterial(seed: number, cover: number): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { ...U, uSeed: { value: seed }, uCover: { value: cover } }, side: THREE.DoubleSide, transparent: true, depthWrite: false,
+    uniforms: { ...U, uSeed: { value: seed }, uCover: { value: cover } }, side: THREE.DoubleSide, transparent: true, depthWrite: false, ...CLEAR,
     vertexShader: `varying vec2 vP; varying vec3 vW; varying vec3 vN; void main() { vP = uv; vW = position; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `varying vec2 vP; varying vec3 vW, vN; uniform float uSeed, uCover; ${AIR}
       /** Clots of water with a hard front below and a tail above them. q.x across, q.y seconds of fall. */
@@ -174,7 +178,7 @@ export function fallMaterial(seed: number, cover: number): THREE.ShaderMaterial 
       void main() {
         float s = uSeed * 37.0, u = vP.x + s, h = max(${f(FALL.top)} - vP.y, 0.0), t = uTime;
         // seconds since this water left the lip; drag holds it at 24 m/s
-        float e = exp(h * 9.81 / 576.0), age = 2.446 * log(e + sqrt(max(e * e - 1.0, 0.0))), q = age - t, torn = smoothstep(14.0, 88.0, h + 34.0 * (noise(vec2(u * 0.16, 2.0)) - 0.5) + 10.0 * (noise(vec2(u * 0.9, q)) - 0.5)), px = fwidth(u);
+        float e = exp(h * 9.81 / 576.0), age = 2.446 * log(e + sqrt(max(e * e - 1.0, 0.0))), q = age - t, torn = smoothstep(8.0, 62.0, h + 24.0 * (noise(vec2(u * 0.16, 2.0)) - 0.5) + 10.0 * (noise(vec2(u * 0.9, q)) - 0.5)), px = fwidth(u);
         float w = u + (0.25 + 1.1 * torn) * (noise(vec2(u * 0.35, q * 1.1)) - 0.5) + 0.35 * torn * (noise(vec2(u * 1.3, q * 2.7)) - 0.5);
         // folds the rock gives the sheet, filaments in it, clots in front of it
         float fold = noise(vec2(w * 0.20, 1.0 + q * 0.10)) * 0.55 + noise(vec2(w * 0.55 + 4.0, 5.0 + q * 0.22)) * 0.45;
@@ -192,10 +196,22 @@ export function fallMaterial(seed: number, cover: number): THREE.ShaderMaterial 
   });
 }
 
+/** Torn-off water in front of the sheet: each piece falls on its own and grows longer as it gains speed. */
+export const tornMaterial = new THREE.ShaderMaterial({
+  uniforms: U, transparent: true, depthWrite: false, ...CLEAR,
+  vertexShader: /* glsl */ `attribute vec4 aAt; varying vec2 vQ; varying float vI, vA; varying vec3 vW; uniform float uTime, uFlow, uCut;
+    void main() { float i = float(gl_InstanceID), T = 5.6, age = fract(uTime / T + aAt.w) * T, c = cosh(age * 0.40875), h = 58.7156 * log(c), v = 24.0 * tanh(age * 0.40875), out1 = aAt.y + 0.55 * age, w = 0.45 + 1.5 * fract(i * 0.377) + 0.16 * age; vI = i; vQ = position.xy;
+      vec3 p = vec3(${f(FALL.x)} + cos(aAt.x) * (${f(FALL.r)} + out1), ${f(FALL.top)} - h - 2.0 * aAt.z, ${f(FALL.z)} + sin(aAt.x) * (${f(FALL.r)} + out1)); vec4 q = viewMatrix * vec4(p, 1.0); q.xy += position.xy * vec2(w, w + v * 0.24); vW = p;
+      vA = smoothstep(0.5, 2.2, age) * smoothstep(T, T - 1.2, age) * smoothstep(0.35, 1.0, uFlow) * step(p.y, uCut) * smoothstep(3.0, 9.0, -q.z); gl_Position = projectionMatrix * q; }`,
+  fragmentShader: /* glsl */ `varying vec2 vQ; varying float vI, vA; varying vec3 vW; ${AIR}
+    void main() { vec2 q = vQ * 2.0; q.x += 0.5 * (noise(vec2(vQ.y * 5.0, vI)) - 0.5); float r = length(q); if (r > 1.0) discard; float n = noise(vec2(vQ.x * 9.0, vQ.y * 5.0) + vI * 7.3) * 0.5 + noise(vec2(vQ.x * 23.0, vQ.y * 11.0) + vI * 3.1) * 0.5, a = (1.0 - r * r) * smoothstep(0.28, 0.85, n + 0.35 * (1.0 - r) - 0.12 * vQ.y) * vA * 0.62; if (a < 0.01) discard;
+      vec3 c = mix(vec3(0.20, 0.26, 0.285), vec3(0.66, 0.76, 0.79), n) * mix(0.70, 1.20, smoothstep(-60.0, 50.0, vW.y)); gl_FragColor = vec4(expose(mix(c, mist(vW) * 1.3, haze(vW, length(vW - cameraPosition)) * 0.7)), a); }`,
+});
+
 /** Water in the gaps of the pipe and out of the burst: uv.x round it, uv.y metres along. */
 export function jetMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { ...U, uOn: { value: 1 } }, side: THREE.DoubleSide, transparent: true, depthWrite: false,
+    uniforms: { ...U, uOn: { value: 1 } }, side: THREE.DoubleSide, transparent: true, depthWrite: false, ...CLEAR,
     vertexShader: `varying vec2 vP; varying vec3 vW, vN; void main() { vP = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */ `varying vec2 vP; varying vec3 vW, vN; uniform float uOn; ${AIR}
       void main() { float y = vP.y - uTime * 15.0, x = vP.x * 30.0 + 1.5 * noise(vec2(vP.x * 9.0, y * 0.25)); float b = noise(vec2(x, y * 0.22)) * 0.45 + noise(vec2(x * 2.7, y * 0.5)) * 0.33 + noise(vec2(x * 7.0, y * 1.1)) * 0.22;
@@ -206,7 +222,7 @@ export function jetMaterial(): THREE.ShaderMaterial {
 
 /** Clouds of spray that stand at the foot of the fall and drift past the station. */
 export const sprayMaterial = new THREE.ShaderMaterial({
-  uniforms: U, transparent: true, depthWrite: false,
+  uniforms: U, transparent: true, depthWrite: false, ...CLEAR,
   vertexShader: /* glsl */ `attribute vec4 aAt; varying vec2 vQ; varying float vI, vA; varying vec3 vW; uniform float uTime, uFlow;
     void main() { float i = float(gl_InstanceID), t = fract(uTime * 0.03 + i * 0.618); vec3 c = aAt.xyz + vec3(sin(i * 2.1 + uTime * 0.05) * 5.0 - 9.0 * t, 22.0 * t, cos(i * 1.7 + uTime * 0.04) * 5.0 + 7.0 * t); vI = i; vQ = position.xy; vA = sin(t * 3.1416) * smoothstep(0.0, 0.5, uFlow);
       vec4 v = viewMatrix * vec4(c, 1.0); v.xy += position.xy * aAt.w * (0.8 + 0.9 * t); vW = c; vA *= smoothstep(6.0, 26.0, -v.z); gl_Position = projectionMatrix * v; }`,
