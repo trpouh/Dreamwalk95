@@ -299,7 +299,8 @@ optional PS1 mode, grain and a vignette.
 - **The rules** are `Works` in `works.ts`, without imports, tested by `npm test`: what is wrong with each lamp, which
   eye it woke, and the birds that sleep on one eye (their lamp scares them off first).
 - **A little oil paint:** `post.oil` turns on `oiled()` in `core/retro.ts`: short strokes along the shapes (a Kuwahara filter stretched along
-  the edges), bristle marks that catch the light, a hint of canvas. 0.8 is meant to be just noticeable.
+  the edges), lighter on one side. Nothing in it is fixed to the screen, not even the grain, or it would look like a dirty window
+  when the view moves. 0.8 is meant to be just noticeable.
 - **The view** is a long lens (20 degrees) from the side, widened on narrow screens. Holding a lamp pulls the camera
   back until the whole ring is in view.
 - **Like a matte painting:** photographed concrete, plaster and bark (CC0, `public/textures`) on simple shapes, under

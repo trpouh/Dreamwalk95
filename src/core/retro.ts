@@ -117,29 +117,27 @@ const blitFrag = /* glsl */ `
   /** Grains about a pixel and a half wide, close to a bell curve. */
   float film() {
     vec2 p = gl_FragCoord.xy / max(1.0, uScreen.y / 900.0); ivec2 i = ivec2(floor(p)); vec2 f = fract(p); uint t = uint(floor(uTime * 12.0)); float s = 0.0;
-    for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) { ivec2 q = i + ivec2(x, y); s += (grainAt(q, 1u) + grainAt(q, t + 2u) - 1.0) * (x == 0 ? 1.0 - f.x * 0.5 : 0.5 + f.x * 0.5) * (y == 0 ? 1.0 - f.y * 0.5 : 0.5 + f.y * 0.5); }
+    for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) { ivec2 q = i + ivec2(x, y); s += (grainAt(q, uOil > 0.0 ? t + 9000u : 1u) + grainAt(q, t + 2u) - 1.0) * (x == 0 ? 1.0 - f.x * 0.5 : 0.5 + f.x * 0.5) * (y == 0 ? 1.0 - f.y * 0.5 : 0.5 + f.y * 0.5); }
     return s * 0.5;
   }
 
   float grey(vec3 c) { return dot(c, vec3(0.30, 0.55, 0.15)); }
   float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); ivec2 q = ivec2(i) + 4096; return mix(mix(grainAt(q, 7u), grainAt(q + ivec2(1, 0), 7u), f.x), mix(grainAt(q + ivec2(0, 1), 7u), grainAt(q + ivec2(1, 1), 7u), f.x), f.y); }
-  /** A little oil paint: short strokes along the shapes, bristle marks that catch the light, a hint of canvas. Sized for a picture 900 lines high. */
+  /** A little oil paint: short strokes along the shapes, with edges that catch the light. Everything comes from the picture itself: a pattern fixed to the screen would show as soon as the view moves. Sized for a picture 900 lines high. */
   vec3 oiled(vec2 uv) {
-    vec2 px = uScreen.y / 900.0 / uScreen, p = uv / px; float g[8];
+    vec2 px = uScreen.y / 900.0 / uScreen; float g[8];
     for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854; g[i] = sqrt(grey(texture2D(tScene, uv + vec2(cos(a), sin(a)) * 3.0 * px).rgb)); }
     vec2 d = vec2(g[0] - g[4] + 0.7 * (g[1] - g[5] + g[7] - g[3]), g[2] - g[6] + 0.7 * (g[1] - g[5] + g[3] - g[7]));
-    // along the edges; where there are none the hand wanders, mostly sideways
-    float w = (soft(p * 0.007) - 0.5) * 2.6; vec2 two = vec2(d.y * d.y - d.x * d.x, -2.0 * d.x * d.y) + 0.012 * vec2(cos(2.0 * w), sin(2.0 * w)); float a = 0.5 * atan(two.y, two.x);
+    // along the edges; sideways where there are none
+    vec2 two = vec2(d.y * d.y - d.x * d.x, -2.0 * d.x * d.y) + vec2(0.004, 0.0); float a = 0.5 * atan(two.y, two.x);
     vec2 al = vec2(cos(a), sin(a)), ac = vec2(-al.y, al.x); vec3 best = vec3(0.0); float sum = 0.0;
     for (int k = 0; k < 4; k++) {
       vec2 s = vec2(k % 2 == 0 ? -1.0 : 1.0, k < 2 ? -1.0 : 1.0); vec3 m = vec3(0.0), v = vec3(0.0);
       for (int y = 0; y < 3; y++) for (int x = 0; x < 4; x++) { vec3 c = texture2D(tScene, uv + (al * s.x * float(x) * 1.9 + ac * s.y * float(y) * 1.0) * px).rgb; m += c; v += c * c; }
       m /= 12.0; v = v / 12.0 - m * m; float q = 1.0 / (1e-5 + pow(v.r + v.g + v.b, 2.0)); best += m * q; sum += q;
     }
-    best /= sum; float b0 = 0.0, b1 = 0.0;
-    for (int k = -4; k <= 4; k++) { vec2 q = p + al * float(k) * 2.4; b0 += soft(q * 0.38); b1 += soft((q + vec2(0.9, 1.3)) * 0.38); }
-    float l = grey(best), thick = 0.35 + 0.65 * smoothstep(0.05, 0.5, l); vec2 t = sin(p * 1.9);
-    vec3 c = best * (1.0 + clamp((b0 - b1) * 0.16, -0.12, 0.16) * thick + 0.018 * t.x * t.y);
+    // thick paint: a stroke is a little lighter on the side towards the lamp
+    best /= sum; vec3 c = best * (1.0 + clamp(dot(d, vec2(0.5, -0.8)) * 0.16, -0.07, 0.09));
     return mix(texture2D(tScene, uv).rgb, c, uOil);
   }
 
