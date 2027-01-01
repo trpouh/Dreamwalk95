@@ -2,11 +2,12 @@
 
 Everything in Dreamwalk 95 is made in code. Nearly all of it is generated at
 runtime; Winter Station, Mushroom Hollow, the Reading Room's clouds and reader, and the models of
-Amber Hills, The Drowned Ring and A Thousand Steeples are
+Amber Hills, The Drowned Ring, A Thousand Steeples and The Spillway are
 generated ahead of time by this project's own Blender scripts (`tools/horns`,
-`tools/hollow`, `tools/reading`, `tools/amber`, `tools/drowned`, `tools/steeples`). Two things come from
+`tools/hollow`, `tools/reading`, `tools/amber`, `tools/drowned`, `tools/steeples`,
+`tools/spillway`). Two things come from
 elsewhere: the giant glass hand in the Cloud Keys scene, an imported 3D model, and three
-photographed surfaces in The Drowned Ring.
+photographed surfaces in The Drowned Ring and The Spillway.
 
 ## Surfaces: `public/textures/drowned-*.jpg`
 

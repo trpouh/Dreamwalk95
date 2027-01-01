@@ -33,11 +33,12 @@ Sound starts with your first click or key press.
 | **Mushroom Hollow** | A village of giant mushrooms in a wet, foggy forest. Your lantern shows what a lost expedition left behind, and shows you to something else. Stand still in the dark, or on stone, and it loses interest. |
 | **The Clearing** | A side-on climb in pixel art. Wake up in the grass, climb through three rows of firs, and lie down again at the top. Boughs in the sun hold; those in the shade give way slowly. |
 | **Helium City** | A city all the way round a small planet, drawn in ink. Walk among the saucer towers, then fly the car or the saucer up until the ground curves away. They run on helium: fill up inside the ring of a pump tower, or in the glowing clouds out in space. There is a garden under glass. |
-| **A Thousand Steeples** | An old black-and-white photograph you can walk into. A man in a hat, the snowy ridges of a cathedral, and a city of spires in the fog. Ring the five bells and see what the fog does. |
+| **A Thousand Steeples** | An old black-and-white photograph you can walk into. A man in a hat, the snowy ridges of a cathedral, and a city of spires in the fog. Ring the five bells and see what the fog does, and who comes out into the court below. |
 | **Amber Hills** | Golden grass, a horse, and a tower with its top in the clouds. Play your pipe to five standing stones and the tower lets you in. The quickest way down is to jump and spread your cloak. |
 | **Two Moons** | A white palace beside a frozen plain. Take a flame from the golden hall and carry it from lamp to lamp to the dark drum before the wind blows it out. |
 | **Night Ferry** | Four in the morning on an almost empty ship between two islands. Somebody is asleep in your seat, a television plays to nobody, and out on deck there is black water and one light far away. After a while, notice who is missing. Look at the windows, and bring everyone back. |
 | **The Drowned Ring** | A small painted boat on green water, and something enormous asleep in the dark. Four old lamps stand in the swamp, each with something wrong with it. Follow the white birds, and wake the ring's four eyes. |
+| **The Spillway** | You keep a waterfall as old as anyone remembers, in a concrete shaft without an end. It can be turned off. Shut the four gates on the great pipe, pull the lever in the station, and see what it was hiding. |
 | **The Reading Room** | Your life's work is finished. Close it, find its place on the shelf, then take down a book of poems and sit. The sky follows what you read. |
 
 Each world has its own soundtrack, composed live while you play, so it never
@@ -61,6 +62,7 @@ or share the page while you're in a world and the link opens straight into it.
 | In Two Moons | **W A S D** walk, **Shift** run (the flame burns faster), **E** take the light or light a lamp |
 | On the Night Ferry | **W A S D** walk, **Shift** hurry, **E** use a door or the machine, sit down, pick something up or put it on a seat |
 | In The Drowned Ring | **A D** pole the boat, **W S** to the far or near side, **Shift** harder, **E** use; at a lamp **A D** turn it and **E** lets go |
+| In The Spillway | **W A S D** walk, mouse looks, **Shift** run, **E** use; hold **E** to turn a wheel |
 | **E** | open or close a door; get in or out of the truck; press a key in Cloud Keys; read, take a book, sit or lie down in the newest three |
 | **F** | lantern on or off in Mushroom Hollow |
 | In The Clearing | **A D** move, **Space** jump (hold for higher), **S** drop through a bough, **W** step between rows of trees where an arrow shows |
@@ -79,14 +81,14 @@ TypeScript, [three.js](https://threejs.org) and the Web Audio API. Textures,
 buildings, music and sound effects are all generated in code when the game
 runs. There are three exceptions. The glass hand is an imported model (MIT licence,
 see [CREDITS.md](CREDITS.md)). Winter Station, Mushroom Hollow, the clouds and
-the reader in the Reading Room, and the models of Amber Hills, The Drowned Ring and A Thousand
-Steeples are built ahead of time by our own [Blender](https://www.blender.org) scripts in `tools/`. The Drowned Ring uses three photographed surfaces from
+the reader in the Reading Room, and the models of Amber Hills, The Drowned Ring, A Thousand
+Steeples and The Spillway are built ahead of time by our own [Blender](https://www.blender.org) scripts in `tools/`. The Drowned Ring uses three photographed surfaces from
 [Poly Haven](https://polyhaven.com) (CC0).
 
 | Command | What it does |
 |---|---|
 | `npm run dev` | development server with live reload |
-| `npm test` | check the rules of the Night Ferry and The Drowned Ring |
+| `npm test` | check the rules of the Night Ferry, The Drowned Ring and The Spillway |
 | `npm run build` | type-check and build into `dist/` |
 | `npm run preview` | serve that build locally |
 

@@ -62,6 +62,8 @@ src/
     drowned/           The Drowned Ring: layout.ts (positions), works.ts (the rules), look.ts
                        (light, materials, water, beams), plates.ts (photo textures), build.ts (ring, towers, lamps, reeds),
                        boat.ts (boat and ferryman), birds.ts
+    spillway/          The Spillway: layout.ts (positions, angles along the wall), gates.ts (the rules),
+                       look.ts (concrete, mist, falling water, the morning), build.ts, world.ts (collision)
     graveyard/         the original moonlit graveyard
     cloudkeys/         keycaps (instanced, floating-route generator), the glass
                        hand (hand.ts: rig, camera-relative framing, press
@@ -82,7 +84,7 @@ src/
                        darkAmbient (graveyard, incl. wind, owls, crows, creaks,
                        carillon), rooftop, aeroGardens, longBaseline (Salt Array),
                        winterStation, hollow, clearing, readingRoom, heliumCity,
-                       steeples, amber, moons, ferry, drowned,
+                       steeples, amber, moons, ferry, drowned, spillway,
                        common PieceBase
   ui/                  menu, pause, settings, transitions,
                        now-playing label, caption.ts (text a world wants you
@@ -238,7 +240,7 @@ optional PS1 mode, grain and a vignette.
 ## Models from Blender
 
 - **Where:** `tools/shared/sculpt.py` is the kit (tubes, lathes, skins, clay, baked shade); `tools/amber`,
-  `tools/drowned` and `tools/steeples` hold the models. All of it is code, in the game's own coordinates.
+  `tools/drowned`, `tools/steeples` and `tools/spillway` hold the models. All of it is code, in the game's own coordinates.
 - **Build:** `sh tools/<world>/build.sh` (Blender 5.2, `npx`; under a minute each).
   They write `public/models/<world>.glb`. Commit the result: the site's build does not run Blender.
 - **Loading:** `shared/kit.ts`. `kit.part('name')` returns a group that fills itself once the file is there; the
@@ -315,6 +317,21 @@ optional PS1 mode, grain and a vignette.
 - **Testing:** `__game.current.debug.place(x, z)` moves the boat; `anglesFrom(i)` says where lamp i must point.
 - **Sound:** the scene sends `ring` (eyes awake, beam resting on an eye, turning, open, day).
 
+## The Spillway
+
+- **The rules** are `Gates` in `gates.ts`, without imports, tested by `npm test`: what is wrong with each gate, wheels that
+  creep back when you let go, the flood that ends with the third gate, and the lever that needs all four.
+- **A round place drawn flat:** `tools/spillway/shaft.py` draws wall, pipe and walkway along a straight line and bends the
+  result into a circle (`bend`). Positions along the wall are angles; `at()` and `facing()` in `layout.ts` turn them into places.
+- **The opening view** follows a reference picture: walkway and pipe on the left, station and fall on the right.
+- **The fall** is three shells of one cylinder (`curtain()`). `uFlow` thins it gate by gate; `uCut` is the height above which
+  there is none left, so the last of it drops away from the top.
+- **Behind it** the round gate shows the morning by direction only, so it stays endlessly far away.
+- **The station's windows** glow from outside and are left out (`uIn`) while you are inside.
+- **Painted:** `post.paint` flattens the picture into patches of paint; it is the brush of `post.draw` without the ink.
+- **Testing:** `__game.current.debug.place(x, y, z, lookX, lookZ)` puts you anywhere; `gates` can be set by hand.
+- **Sound:** the scene sends `spill` (flow, how near, inside, day, gates shut). After the lever there is nothing for a while.
+
 ## Effect settings per scene
 
 `SceneDef.effects` holds a scene's defaults: `sfx` (volume), `pixels` (0 full
@@ -377,6 +394,8 @@ scene is shown.
   mumbling without words, coughs and pages, and electric piano that thins out as people go and returns with them.
 - **The Drowned Ring** (`drowned.ts`): one low note in a very large hall, drops, frogs and a far flute. Each
   eye adds voices; when the ring turns, stone rumbles and D minor opens into D major.
+- **The Spillway** (`spillway.ts`): a roar that hides one low chord. The chord comes out as the water goes down; then silence,
+  then a slow major one.
 - **Nature** (`audio/nature.ts`): wind, waves, crickets, cicadas, bees, frogs and
   six bird songs, all synthesised. A piece creates one `Nature`, starts the parts
   that suit its place, and can `hush()` the animals: they go quiet when the

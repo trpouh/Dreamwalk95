@@ -37,6 +37,8 @@ export interface PostFX {
   draw?: number;
   /** An old print: hard blacks and whites, uneven development, scratches and dust (0 = off). */
   photo?: number;
+  /** Flat patches of paint without lines, as in a concept painting (0 = off). */
+  paint?: number;
 }
 
 /** "TV effect" setting levels (off / low / medium / high) -> shader intensity. */
@@ -97,7 +99,7 @@ const blitFrag = /* glsl */ `
   uniform vec2 uRes;
   uniform vec2 uScreen;
   uniform float uDither;
-  uniform float uGrain, uFringe, uVignette, uTV, uTime, uBloom, uEdgeFringe, uCRT, uFilm, uDraw, uPhoto;
+  uniform float uGrain, uFringe, uVignette, uTV, uTime, uBloom, uEdgeFringe, uCRT, uFilm, uDraw, uPhoto, uPaint;
   varying vec2 vUv;
 
   float bayer4(vec2 p) {
@@ -129,18 +131,22 @@ const blitFrag = /* glsl */ `
     float row = floor(q.y / gap), on = smoothstep(0.30, 0.55, soft(vec2(q.x * 0.017 + row * 7.3, row * 3.1)));
     return on * smoothstep(0.50, 0.12, abs(fract(q.y / gap) - 0.5)) * (0.6 + 0.4 * soft(vec2(q.x * 0.25, row)));
   }
-  /** The picture as a drawing. Everything is sized for a picture 900 lines high. */
-  vec3 drawn(vec2 uv) {
-    vec2 px = uScreen.y / 900.0 / uScreen, p = uv / px;
-    // no hand draws a straight line
-    uv += (vec2(soft(p * 0.045), soft(p * 0.045 + 50.0)) - 0.5) * 2.6 * px * uDraw;
-    // a patch of paint: the calmest of the four corners around each point
+  /** A patch of paint: the calmest of the four corners around each point. */
+  vec3 brush(vec2 uv, vec2 px) {
     vec3 best = vec3(0.0); float calm = 1e9;
     for (int k = 0; k < 4; k++) {
       vec2 s = vec2(k % 2 == 0 ? -1.0 : 1.0, k < 2 ? -1.0 : 1.0); vec3 m = vec3(0.0), v = vec3(0.0);
       for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) { vec3 c = texture2D(tScene, uv + s * vec2(x, y) * 1.15 * px).rgb; m += c; v += c * c; }
       m /= 16.0; v = v / 16.0 - m * m; float n = v.r + v.g + v.b; if (n < calm) { calm = n; best = m; }
     }
+    return best;
+  }
+  /** The picture as a drawing. Everything is sized for a picture 900 lines high. */
+  vec3 drawn(vec2 uv) {
+    vec2 px = uScreen.y / 900.0 / uScreen, p = uv / px;
+    // no hand draws a straight line
+    uv += (vec2(soft(p * 0.045), soft(p * 0.045 + 50.0)) - 0.5) * 2.6 * px * uDraw;
+    vec3 best = brush(uv, px);
     // ink where tones meet: measured against how dark it is, so lines show in the shade too
     float w = 0.9 + 0.9 * soft(p * 0.02 + 9.0), g[8], mean = 0.0;
     for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854; g[i] = log(0.045 + grey(texture2D(tScene, uv + vec2(cos(a), sin(a)) * w * px).rgb)); mean += g[i] * 0.125; }
@@ -171,7 +177,7 @@ const blitFrag = /* glsl */ `
       far += texture2D(tScene, uv + d * 0.014).rgb;
     }
     near /= 12.0; far /= 12.0;
-    c = uDraw > 0.0 ? c : mix(c, near, 0.35 * amount);
+    c = uDraw + uPaint > 0.0 ? c : mix(c, near, 0.35 * amount);
     return c + (max(near - 0.72, 0.0) * 0.8 + max(far - 0.62, 0.0) * 0.9) * amount;
   }
 
@@ -201,6 +207,7 @@ const blitFrag = /* glsl */ `
       c.b = texture2D(tScene, uv - off).b;
     } else {
       c = uDraw > 0.0 ? drawn(uv) : texture2D(tScene, uv).rgb;
+      if (uPaint > 0.0) { vec2 px = uScreen.y / 900.0 / uScreen; vec3 b = brush(uv, px * 0.95); c = mix(c, b + 0.35 * (c - b), uPaint); }
     }
     if (uBloom > 0.0) c = bloom(c, uv, uBloom);
     if (uDither > 0.5) {
@@ -370,6 +377,7 @@ export class RetroRenderer {
         uFilm: { value: 0 },
         uDraw: { value: 0 },
         uPhoto: { value: 0 },
+        uPaint: { value: 0 },
         uScreen: { value: new THREE.Vector2(1, 1) },
       },
       depthTest: false,
@@ -431,6 +439,7 @@ export class RetroRenderer {
     u.uEdgeFringe.value = r ? this.post.edgeFringe ?? 0 : 0;
     u.uFilm.value = r ? this.post.film ?? 0 : 0;
     u.uDraw.value = r ? this.post.draw ?? 0 : 0;
+    u.uPaint.value = r ? this.post.paint ?? 0 : 0;
     u.uPhoto.value = r ? this.post.photo ?? 0 : 0;
     u.uCRT.value = r ? TV_LEVELS[this._tvLevel] ?? 0 : 0;
   }

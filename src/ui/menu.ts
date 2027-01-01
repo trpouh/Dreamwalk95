@@ -71,7 +71,7 @@ export function creditsWindow(close: () => void, blip: () => void): HTMLDivEleme
       '"generic-hand" from ', a('https://github.com/immersive-web/webxr-input-profiles/tree/main/packages/assets/profiles/generic-hand', 'WebXR Input Profiles'),
       ', © 2019 Amazon, ', a('https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/assets/LICENSE.md', 'MIT License'),
       '. Material replaced with a custom glass shader and re-posed at runtime.'),
-    h('p', { style: 'margin:0 0 10px;font-size:12px;line-height:1.5' }, 'Concrete, plaster and bark in The Drowned Ring: ', a('https://polyhaven.com/textures', 'Poly Haven'), ', CC0.'),
+    h('p', { style: 'margin:0 0 10px;font-size:12px;line-height:1.5' }, 'Concrete, plaster and bark in The Drowned Ring and The Spillway: ', a('https://polyhaven.com/textures', 'Poly Haven'), ', CC0.'),
     h('p', { style: 'margin:0;font-size:11px;color:#3c3466' }, 'Full license texts: CREDITS.md'),
     h('div.row', {}, h('button.btn', { click: () => { blip(); close(); } }, 'OK')),
   ], 'small');
