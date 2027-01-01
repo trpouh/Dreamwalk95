@@ -94,7 +94,7 @@ export const ferry: SceneDef = {
 
     const player = new Player(camera, world, { walk: 2.1, sprint: 3.7, jump: 0, eye: 1.62 });
     const LIT = PANELS.map(() => 1), centre = new THREE.Vector3(), turn = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), stare = souls.map(() => 0);
-    let seat: Seat | null = null, satFor = 0, sink = 0, note = '', noteT = 0, told = 0, sold = 0, roll = 0, canV = 0;
+    let seat: Seat | null = null, satFor = 0, sink = 0, note = '', noteT = 0, told = 0, sold = 0, tries = 0, roll = 0, canV = 0;
     let black = 0, lampsOut = 0, doneAt = 0, ending = false, stepsT = 0, ajarDoor = -1, keepOpen = -1, extra = 0, now = 0;
     /** The windows show those who are missing. */
     const haunted = () => story.stage === 'glass' || story.stage === 'home';
@@ -224,7 +224,7 @@ export const ferry: SceneDef = {
         const r = relic();
         if (r >= 0) { const t = THINGS[SOULS[r].left!]; return story.stage === 'glass' ? `[E] TAKE ${t.name}` : t.still; }
         const s = someone();
-        if (s) return on(s.soul, YOURS.x, YOURS.z) && s.now.body.visible ? 'FAST ASLEEP, IN YOUR SEAT' : s.soul.pose === 'sleep' ? 'FAST ASLEEP' : '';
+        if (s) return on(s.soul, YOURS.x, YOURS.z) && s.now.body.visible ? '[E] WAKE THEM  ·  THEY ARE IN YOUR SEAT' : s.soul.pose === 'sleep' ? '[E] WAKE THEM' : '';
         return free ? `[E] SIT DOWN  ·  ${seatName(free)}` : '';
       },
       update(dt, t, active) {
@@ -373,7 +373,9 @@ export const ferry: SceneDef = {
           if (story.stage === 'home') say(`THAT WAS THE LAST ONE. YOUR SEAT IS ${seatName(YOURS)}`, 6);
         } else if (r >= 0) {
           if (story.take(r)) { thump(); say(THINGS[SOULS[r].left!].note, 5); settle(); }
-        } else if (free && !someone()) {
+        } else if (someone()) {
+          if (someone()!.soul.pose === 'sleep') say(['NOT EVEN A STIR', 'THEY ARE WARM. THEY DO NOT WAKE', 'LET THEM SLEEP'][tries++ % 3], 3);
+        } else if (free) {
           seat = free;
           satFor = 0;
           thump();

@@ -59,6 +59,9 @@ src/
     ferry/             Night Ferry: layout.ts (seats, windows, passengers), look.ts (lamps,
                        plastic, sea), prints.ts (signs, the board), build.ts (the ship),
                        story.ts (who goes, who returns, and when)
+    drowned/           The Drowned Ring: layout.ts (positions), works.ts (the rules), look.ts
+                       (the painted light, water, beams), build.ts (ring, towers, lamps, reeds),
+                       boat.ts (boat and ferryman), birds.ts
     graveyard/         the original moonlit graveyard
     cloudkeys/         keycaps (instanced, floating-route generator), the glass
                        hand (hand.ts: rig, camera-relative framing, press
@@ -79,7 +82,7 @@ src/
                        darkAmbient (graveyard, incl. wind, owls, crows, creaks,
                        carillon), rooftop, aeroGardens, longBaseline (Salt Array),
                        winterStation, hollow, clearing, readingRoom, heliumCity,
-                       steeples, amber, moons, ferry,
+                       steeples, amber, moons, ferry, drowned,
                        common PieceBase
   ui/                  menu, pause, settings, transitions,
                        now-playing label, caption.ts (text a world wants you
@@ -275,6 +278,23 @@ optional PS1 mode, grain and a vignette.
 - **Testing:** `__game.current.debug.skip(seconds)` runs the story on as if you looked away.
 - **Sound:** the scene sends `ferry` (outdoors, distance to television and machine, how few are left, blackout).
 
+## The Drowned Ring
+
+- **The rules** are `Works` in `works.ts`, without imports, tested by `npm test`: what is wrong with each lamp, which
+  eye it woke, and the birds that sleep on one eye (their lamp scares them off first).
+- **The view** is a long lens (20 degrees) from the side, widened on narrow screens. Holding a lamp pulls the camera
+  back until the whole ring is in view.
+- **All light is one function**, `light()` in `look.ts`: a gap in the dark that stays, a weaker one that goes with the boat,
+  four beams, four eyes, the open gate, and daylight (`uDay`).
+- **Beams** turn only in the picture plane. `aim()` gives them depth from the eyes they are nearest to, so a
+  beam that looks right also lands on the eye.
+- **Duckweed** parts where the boat was: `stamp()` writes into a small texture that heals in 26 seconds.
+- **The ferryman** is posed from the stroke (`q`, 0 to 1): the pole's foot stays planted while the boat moves on,
+  and the arms are stretched between shoulder, elbow and grip.
+- **The birds** sit at whatever still needs you. That is the only direction the world gives.
+- **Testing:** `__game.current.debug.place(x, z)` moves the boat; `anglesFrom(i)` says where lamp i must point.
+- **Sound:** the scene sends `ring` (eyes awake, beam resting on an eye, turning, open, day).
+
 ## Effect settings per scene
 
 `SceneDef.effects` holds a scene's defaults: `sfx` (volume), `pixels` (0 full
@@ -335,6 +355,8 @@ scene is shown.
   burn, and a pipe far away.
 - **Night Ferry** (`ferry.ts`): two engine shafts slightly out of step, machine hum, a television
   mumbling without words, coughs and pages, and electric piano that thins out as people go and returns with them.
+- **The Drowned Ring** (`drowned.ts`): one low note in a very large hall, drops, frogs and a far flute. Each
+  eye adds voices; when the ring turns, stone rumbles and D minor opens into D major.
 - **Nature** (`audio/nature.ts`): wind, waves, crickets, cicadas, bees, frogs and
   six bird songs, all synthesised. A piece creates one `Nature`, starts the parts
   that suit its place, and can `hush()` the animals: they go quiet when the

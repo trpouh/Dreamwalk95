@@ -15,6 +15,7 @@ import { steeples } from './steeples';
 import { amber } from './amber';
 import { moons } from './moons';
 import { ferry } from './ferry';
+import { drowned } from './drowned';
 
 /**
  * Soundtrack presets by id. A scene names its preset in `GameScene.music`.
@@ -40,4 +41,5 @@ export const PRESETS: Record<string, PresetFactory> = {
   amber,
   moons,
   ferry,
+  drowned,
 };
