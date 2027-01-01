@@ -88,7 +88,7 @@ Steeples and The Spillway are built ahead of time by our own [Blender](https://w
 | Command | What it does |
 |---|---|
 | `npm run dev` | development server with live reload |
-| `npm test` | check the rules of the Night Ferry, The Drowned Ring and The Spillway, and the woven music and voices |
+| `npm test` | check the rules of the Night Ferry, The Drowned Ring and The Spillway, and the woven music |
 | `npm run build` | type-check and build into `dist/` |
 | `npm run preview` | serve that build locally |
 

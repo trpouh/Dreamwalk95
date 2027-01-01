@@ -291,11 +291,11 @@ optional PS1 mode, grain and a vignette.
 - **Windows** are mirrors at night: `reflect()` draws the room once more per visible side, at half size
   (full size once somebody is to be recognised there).
 - **Why you stay:** the clock runs from 04:07 to 04:24 and goes back (`CLOCK` in `clues.ts`). Seven things on board (`CLUES`)
-  say why. `lure()` finds the nearest one you have not read, and the voices come from its direction.
+  say why. `lure()` finds the nearest one you have not read, and the knocking comes from its direction.
 - **The far light** is a direction (`FAR`), not a place, so it cannot get nearer. Only at the end does `uNear` grow it into a harbour.
 - **The ship leans** by tilting sea and sky (`uLean`); the ship itself never moves.
 - **Testing:** `__game.current.debug.skip(seconds)` runs the story on as if you looked away; `tickClock(s)` and `tickLand(s)` move the clock and the landing.
-- **Sound:** the scene sends `ferry` (outdoors, distance to television and machine, how few are left, blackout, windows, landing, where the next clue is), `ferry-read` and `ferry-again`.
+- **Sound:** the scene sends `ferry` (outdoors, distance to television and machine, how few are left, blackout, landing, where the next clue is) and `ferry-again`.
 
 ## The Drowned Ring
 
@@ -328,18 +328,20 @@ optional PS1 mode, grain and a vignette.
 - **A round place drawn flat:** `tools/spillway/shaft.py` draws wall, pipe and walkway along a straight line and bends the
   result into a circle (`bend`). Positions along the wall are angles; `at()` and `facing()` in `layout.ts` turn them into places.
 - **The opening view** follows a reference picture: walkway and pipe on the left, station and fall on the right.
-- **The fall** is two shells of one cylinder (`curtain()`). `uFlow` thins it gate by gate; `uCut` is the height above which
+- **The fall** is one cylinder (`curtain()`). `uFlow` thins it gate by gate; `uCut` is the height above which
   there is none left, so the last of it drops away from the top.
 - **Behind it** the round gate shows the morning by direction only, so it stays endlessly far away.
 - **The station's windows** glow from outside and are left out (`uIn`) while you are inside.
 - **Meant to look photographed:** `look.ts` lights everything in linear light and exposes it like film (`expose`). Concrete and rusting
   paint are photographs with relief and gloss (`public/textures/spillway-*`; the `-relief` files hold the normal's x and y, and roughness in blue).
 - **One light from above** (`SKY`) throws baked shadows (`SunMap`), and `shafts()` follows them through the mist.
-- **The water** is drawn by how many seconds it has been falling, so it speeds up and stretches by itself; `torn` turns the sheet into spray,
+- **The water** is drawn by how many seconds it has been falling, so it speeds up and stretches by itself. `water.ts` bakes a
+  relief of falling water once (clots with hard fronts, foam, threads, folds). The sheet is metres thick: each ray walks into the
+  relief, which is lit from above and shades itself. At the lip it is dark glass and turns white as `gTorn` grows,
   and `tornMaterial` lets loose pieces fall beside it.
 - **Contact shade** (`post.contact`, `core/retro.ts`): darkens corners and seams, worked out from the depth of the picture. Water writes
   itself out of the picture's alpha, so what lies behind it is not drawn onto it. Worlds that use it get 2 edge samples, not 4, and at most 1200 lines.
-- **Speed:** noise comes from a texture (`tDice`), and depth is laid down first, without the glass. About 10 ms a frame in a 2560 x 1440 window on an Apple laptop.
+- **Speed:** noise comes from a texture (`tDice`), and depth is laid down first, without the glass. About 15 ms a frame in a 2560 x 1440 window on an Apple laptop.
 - **Testing:** `__game.current.debug.place(x, y, z, lookX, lookZ)` puts you anywhere; `gates` can be set by hand.
 - **Sound:** the scene sends `spill` (flow, how near, inside, day, gates shut). After the lever there is nothing for a while.
 
@@ -401,10 +403,10 @@ scene is shown.
   (`pipe()` in `instruments.ts`) over a hurdy-gurdy drone and lute. A frame drum joins as you gallop.
 - **Two Moons** (`moons.ts`): slow low chant in free time, one more voice as the lamps
   burn, and a pipe far away.
-- **Night Ferry** (`ferry.ts`): two engine shafts slightly out of step, machine hum, coughs, and four instruments
-  out of tune with each other that interleave (`audio/weave.ts`): two pianos, a music box, a plucked string. The second piano belongs to
-  the passengers, so its gaps stay open as they go. High strings and a heartbeat come in instead. Now and then two voices (`audio/voice.ts`,
-  noise and a buzz through the resonances of a mouth) say two sentences through each other, word by word. At the landing the same hands play in tune.
+- **Night Ferry** (`ferry.ts`): two engine shafts slightly out of step, and over them one interleaved line (`audio/weave.ts`).
+  Even steps belong to four instruments out of tune with each other, odd steps to the ship's sounds (steel, knocks, coughs, clicks, later
+  breath, scrapes, a string, a heartbeat); no step has two. As people go, their piano and coughs leave gaps. When somebody vanishes the
+  line stops for a gasp. At the landing only the instruments are left, in tune.
 - **The Drowned Ring** (`drowned.ts`): one low note in a very large hall, drops, frogs and a far flute. Each
   eye adds voices; when the ring turns, stone rumbles and D minor opens into D major.
 - **The Spillway** (`spillway.ts`): a roar that hides one low chord. The chord comes out as the water goes down; then silence,

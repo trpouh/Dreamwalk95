@@ -7,6 +7,7 @@ import { Kit } from '../shared/kit';
 import { depthFirst } from '../shared/real';
 import { drift } from '../shared/particles';
 import { buildShaft } from './build';
+import { bakeWater } from './water';
 import { Gates, type Trouble } from './gates';
 import { BRIDGE, BURST_AT, GATE_AT, LEVER, LOG, PORTAL, SPARE, START, STATION, SWITCH_AT, at } from './layout';
 import { SKY, U, material, shade } from './look';
@@ -36,7 +37,7 @@ export const spillway: SceneDef = {
     scene.background = new THREE.Color(0.5, 0.63, 0.63);
     scene.add(...parts.objects, drops.points);
     // shadows of everything that stands still, as soon as it is there
-    const lit = kit.ready.then(() => { shade.bake(ctx.renderer, parts.still, SKY, new THREE.Vector3(0, 35, 0), 125, 4096); scene.add(...parts.still, ...parts.still.flatMap((g) => g.children.filter((m) => !isGlass(m)).map(depthFirst))); });
+    const lit = kit.ready.then(() => { bakeWater(ctx.renderer); shade.bake(ctx.renderer, parts.still, SKY, new THREE.Vector3(0, 35, 0), 125, 4096); scene.add(...parts.still, ...parts.still.flatMap((g) => g.children.filter((m) => !isGlass(m)).map(depthFirst))); });
 
     const player = new Player(camera, world, { walk: 4.0, sprint: 7.4, jump: 4.6, eye: 1.68, smoothSteps: true });
     player.onStep = () => (player.pos.y < -1 ? plateStep(ctx.audio) : footstep(ctx.audio, true));

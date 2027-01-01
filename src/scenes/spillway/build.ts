@@ -34,9 +34,8 @@ export function buildShaft(kit: Kit): Parts {
   tube.computeVertexNormals();
   const burst = new THREE.Mesh(tube, jetMaterial());
 
-  // the fall: shells of water, one in front of the other
-  const falls = [0, 1].map((n) => new THREE.Mesh(curtain(FALL.r - n * 2.4), fallMaterial(n + 1, [0.12, -0.05][n])));
-  falls.forEach((m, n) => { m.frustumCulled = false; m.renderOrder = 4 - n; });
+  const falls = [new THREE.Mesh(curtain(FALL.r), fallMaterial())];
+  falls.forEach((m) => { m.frustumCulled = false; m.renderOrder = 4; });
 
   const dice = rng(6), n = 56, spots = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) { const a = Math.PI * (0.62 + 0.86 * dice()), r = FALL.r + 1 + 9 * dice(); spots.set([FALL.x + Math.cos(a) * r, i % 4 ? -68 + 42 * dice() : -32 + 24 * dice(), FALL.z + Math.sin(a) * r, 16 + 24 * dice()], i * 4); }

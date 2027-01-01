@@ -17,7 +17,7 @@ import type { GameScene, SceneContext, SceneDef } from '../types';
  * Nine other passengers, one of them asleep in your seat. Nobody ever sees one
  * of them go. The windows still show them: take back what they left behind, and
  * they return. Until then it never gets to be 04:25: the clock goes back to 04:07,
- * and voices lead you to what explains it (clues.ts). The rules are in story.ts; this file turns them into a ship.
+ * and a knocking leads you to what explains it (clues.ts). The rules are in story.ts; this file turns them into a ship.
  */
 const THINGS: Record<Thing, { still: string; name: string; note: string }> = {
   jacket: { still: 'STILL WARM', name: 'THE JACKET', note: 'IT IS STILL WARM. WHOSE IS IT?' },
@@ -100,7 +100,7 @@ export const ferry: SceneDef = {
     let black = 0, lampsOut = 0, ending = false, stepsT = 0, ajarDoor = -1, keepOpen = -1, extra = 0, now = 0, clock = 0, loops = 0, landed = 0, seenDeck = false;
     const found = new Set<number>();
     const clue = () => CLUES.findIndex((c, i) => { if (found.has(i) || inside() !== (Math.abs(c.x) < CABIN.w && c.z < CABIN.z1)) return false; const dx = c.x - player.pos.x, dz = c.z - player.pos.z, d = Math.hypot(dx, dz); camera.getWorldDirection(ahead); return d < c.reach && (dx * ahead.x + dz * ahead.z) / (d * (Math.hypot(ahead.x, ahead.z) || 1) + 1e-6) > 0.55; });
-    /** The nearest thing you have not looked at: the voices come from there. */
+    /** The nearest thing you have not looked at: the knocking comes from there. */
     const lure = () => {
       let best = Infinity, side = 0;
       CLUES.forEach((c, i) => { const dx = c.x - player.pos.x, dz = c.z - player.pos.z, d = Math.hypot(dx, dz); if (!found.has(i) && d < best) { best = d; side = (dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / (d + 1e-6); } });
@@ -371,7 +371,7 @@ export const ferry: SceneDef = {
         if (active && (t - told > 0.25 || black > 1.6)) {
           told = t;
           const x = player.pos.x, z = player.pos.z, ajar = Math.max(...doors.map((d) => d.open / (1 + 0.3 * Math.hypot(x - d.side * CABIN.w, z - DOOR.z))));
-          ctx.audio.trigger('ferry', { out: inside() ? ajar * 0.7 : 1, tv: 1 / (1 + 0.10 * Math.hypot(x - TV.x, z - TV.z) ** 2), vend: U.uVend.value / (1 + 0.25 * Math.hypot(x + 2, z - CABIN.z1) ** 2), channel: U.uChannel.value, few: gone / story.where.length, dark: +(black > 0), glass: +haunted(), done: +(story.stage === 'done' || story.stage === 'home'), ...lure() });
+          ctx.audio.trigger('ferry', { out: inside() ? ajar * 0.7 : 1, tv: 1 / (1 + 0.10 * Math.hypot(x - TV.x, z - TV.z) ** 2), vend: U.uVend.value / (1 + 0.25 * Math.hypot(x + 2, z - CABIN.z1) ** 2), channel: U.uChannel.value, few: gone / story.where.length, dark: +(black > 0), done: +(story.stage === 'done' || story.stage === 'home'), ...lure() });
         }
       },
       onKey(code) {
@@ -408,7 +408,7 @@ export const ferry: SceneDef = {
         } else if (someone()) {
           if (someone()!.soul.pose === 'sleep') say(on(someone()!.soul, YOURS.x, YOURS.z) ? ['THEY DO NOT WAKE. SIT SOMEWHERE ELSE FOR NOW', 'STILL NOTHING. LOOK AROUND, AND COME BACK LATER'][tries++ % 2] : 'THEY DO NOT WAKE. LET THEM SLEEP', 4);
         } else if (clue() >= 0) {
-          const c = clue(); found.add(c); thump(); ctx.audio.trigger('ferry-read'); caption(CLUES[c].text, 9);
+          const c = clue(); found.add(c); thump(); caption(CLUES[c].text, 9);
           if (found.size === CLUES.length) window.setTimeout(() => { if (found.size === CLUES.length) caption(ALL_FOUND, 9); }, 9500);
         } else if (free) {
           seat = free;

@@ -3,28 +3,28 @@ import { PieceBase } from './common';
 import { Nature } from '../nature';
 import { fmNote, loopSource, mtof, noiseBurst, swell } from '../synth';
 import { pick, rand } from '../theory';
-import { LINES, speak } from '../voice';
-import { STEPS, interleave, weave } from '../weave';
-import { caption } from '../../ui/caption';
+import { STEPS, weave, type Part, type Woven } from '../weave';
 
 /**
  * Night Ferry, a ghost story. The engine is the ground everything stands on.
- * Over it four broken instruments interleave: two pianos out of tune with each
- * other, a music box and a plucked string, each only in the gaps of the others.
- * The second piano belongs to the passengers. As they go its gaps stay open,
- * high strings creep in, and a heart begins to beat. Now and then two voices
- * speak through each other, word by word, in the same gaps; they come from the
- * nearest thing on board you have not looked at yet. Once the ship may land,
- * the same hands play in tune.
+ * Over it one line, woven from four broken instruments and the sounds of the
+ * ship (see weave.ts): piano, steel, second piano, a knock, music box, a cough.
+ * Everything is short enough to leave room for the next. As the passengers go,
+ * their piano and their coughs leave gaps, and a breath, a scrape, a string and
+ * a heart take places in the line. When somebody vanishes the line stops and
+ * something breathes in. Once the ship may land, the instruments play in tune.
  */
 const TITLES = ['04:07', 'Nobody Lands', 'Row Nine', 'Count Them', 'The Tenth Life Jacket', 'In the Glass', 'The Same Crossing', 'He Is Not Your Friend'];
 /** Bass, then four notes that rub against each other. */
 const DREAD: readonly (readonly number[])[] = [[29, 53, 56, 59, 60], [28, 52, 55, 58, 59], [29, 53, 54, 60, 63], [27, 51, 57, 58, 62], [26, 50, 53, 56, 61], [28, 52, 53, 58, 64]];
 const LAND: readonly (readonly number[])[] = [[29, 53, 57, 60, 64], [34, 53, 58, 62, 65], [36, 52, 55, 60, 67], [26, 53, 57, 62, 65]];
-/** Seconds from one hand to the next. */
+/** Seconds from one sound to the next. */
 const STEP = 0.34;
-/** How far out of tune each hand is, in cents. */
-const SOUR = [0, -38, 24, -14] as const;
+/** How many steps the line stops for a gasp. */
+const GASP = 8;
+/** How far out of tune each instrument is, in cents, and where it stands. */
+const SOUR: Partial<Record<Part, number>> = { second: -38, box: 24, pluck: -14 };
+const PAN: Partial<Record<Part, number>> = { low: -0.55, second: 0.5, box: 0.2, pluck: -0.25, heart: 0 };
 
 class FerryPiece extends PieceBase {
   readonly level = 1;
@@ -36,19 +36,18 @@ class FerryPiece extends PieceBase {
   private vend: GainNode;
   private tubes: GainNode;
   private keys: GainNode;
-  private hands: StereoPannerNode[];
   private when = 0;
-  /** The chord they last spoke in; no voices before `hush`. */
-  private spoke = -9;
-  private hush = 0;
-  private glass = false;
+  private step = 0;
+  private turn = 0;
+  private line: Woven[] = [];
+  /** How loud something is about to breathe in; 0 = nothing. */
+  private gasping = 0;
   private landing = false;
   /** Where the next thing to find lies: -1 left .. 1 right, and how near. */
   private side = 0;
   private close = 0;
   private nature: Nature;
   private few = 0;
-  private at = 0;
 
   constructor(engine: AudioEngine, ch: Channel) {
     super(engine, ch);
@@ -79,8 +78,7 @@ class FerryPiece extends PieceBase {
     this.hiss = this.gain(0); this.hiss.connect(box);
     this.keep(loopSource(this.ctx, engine.white)).connect(this.gain(0.12)).connect(this.hiss);
 
-    this.keys = send(0.8, 0.9);
-    this.hands = [-0.55, 0.5, 0.15, -0.2].map((p) => { const h = this.panner(p); h.connect(this.keys); return h; });
+    this.keys = send(1.4, 0.9);
     this.nature = new Nature(this, this.outdoors, this.outdoors);
   }
   private tone(f: number, v: number, type: OscillatorType, to: AudioNode): void {
@@ -94,17 +92,14 @@ class FerryPiece extends PieceBase {
     this.engine.onNowPlaying(pick(TITLES));
     this.nature.wind(0.5, 0.05);
     this.later(3, () => this.play());
-    this.later(rand(20, 40), () => this.creak());
-    this.later(rand(6, 12), () => this.stir());
   }
   trigger(event: string, d: Record<string, number> = {}): void {
-    // you are reading something, or the clock has just gone back
-    if (event === 'ferry-read') this.hush = this.ctx.currentTime + 7;
-    if (event === 'ferry-again') { this.hush = this.ctx.currentTime + 6; this.gasp(0.14); this.thump(this.ctx.currentTime + 2.5, 0.8); }
+    // the clock has just gone back
+    if (event === 'ferry-again') this.gasping = 0.16;
     if (event !== 'ferry') return;
     const t = this.ctx.currentTime, to = (p: AudioParam, v: number, s = 0.35) => p.setTargetAtTime(v, t, s);
-    if (d.few > this.few + 0.01 && !d.done) this.gasp(0.05 + 0.05 * d.few);
-    this.few = d.few; this.glass = !!d.glass; this.landing = !!d.done; this.side = d.side; this.close = d.close;
+    if (d.few > this.few + 0.01 && !d.done) this.gasping = Math.max(this.gasping, 0.06 + 0.05 * d.few);
+    this.few = d.few; this.landing = !!d.done; this.side = d.side; this.close = d.close;
     const on = 1 - d.dark;
     to(this.outdoors.gain, d.out);
     to(this.engineTone.frequency, 260 - 120 * d.out);
@@ -114,77 +109,69 @@ class FerryPiece extends PieceBase {
     to(this.tv.gain, d.tv * (1 - d.out * 0.9));
     to(this.hiss.gain, d.channel === 2 ? 1 : 0, 0.02);
   }
-  /** One chord: four hands, sometimes two voices, and whatever is creeping up behind them. */
+  /** Looks a little ahead and plays step by step, so that the line can stop at any moment. */
   private play(): void {
-    const { ctx } = this, gone = this.few, land = this.landing, t = Math.max(this.when, ctx.currentTime + 0.1), turn = this.at++, set = land ? LAND : DREAD, c = set[turn % set.length], dur = STEPS * STEP;
-    // somebody speaks every third or fourth chord, more often when you are alone
-    const talk = !land && turn > 1 && turn - this.spoke >= (gone > 0.6 ? 2 : 3) && ctx.currentTime > this.hush && Math.random() < 0.75;
-    for (const n of weave(c.slice(1), turn, land ? 0 : gone, talk)) {
-      const sour = land ? 0 : SOUR[n.part] + 9 * Math.sin(t * 0.21 + n.part * 2) + rand(-4, 4), f = mtof(n.note + sour / 100), at = t + n.step * STEP + rand(0, 0.014), to = this.hands[n.part];
-      if (n.part === 0) { fmNote(ctx, to, at, f, 0.040 * n.vel, { ratio: 1, index: 1.5, sustainIndex: 0.1, decay: 2.8 }); if (!land) fmNote(ctx, to, at, f * 1.006, 0.014 * n.vel, { ratio: 2.76, index: 1.8, sustainIndex: 0.1, decay: 0.5 }); }
-      else if (n.part === 1) fmNote(ctx, to, at, f, 0.028 * n.vel, { ratio: 1, index: 1.0, sustainIndex: 0.1, decay: 2.2 });
-      else if (n.part === 2) fmNote(ctx, to, at, f, 0.011 * n.vel, { ratio: 3.5, index: 0.7, sustainIndex: 0.1, decay: 1.5 });
-      else fmNote(ctx, to, at, f, 0.050 * n.vel, { ratio: 0.5, index: 2.6, sustainIndex: 0.3, decay: 1.1 });
+    const { ctx } = this;
+    if (this.when < ctx.currentTime) this.when = ctx.currentTime + 0.1;
+    while (this.when < ctx.currentTime + 0.7) {
+      if (this.gasping) { this.gasp(this.when, this.gasping); this.gasping = 0; this.when += GASP * STEP; continue; }
+      if (this.step === 0) {
+        const set = this.landing ? LAND : DREAD;
+        this.line = weave(set[this.turn % set.length], this.turn, this.landing ? 0 : this.few, this.landing);
+        if (++this.turn % 7 === 0) this.engine.onNowPlaying(pick(TITLES));
+      }
+      const n = this.line.find((q) => q.step === this.step);
+      if (n) this.sound(n, this.when);
+      this.step = (this.step + 1) % STEPS;
+      this.when += STEP;
     }
-    swell(ctx, this.keys, t, dur + 2, c[0], 0.055, { attack: 4, release: 6, from: 90, to: land ? 460 : 260 });
-    if (!land && gone > 0.2) {
-      // strings a half-tone apart, higher the emptier the ship is
-      const top = c[3] + 12 + Math.round(gone * 7), v = 0.0045 + 0.0085 * gone;
-      for (const [k, n] of [0, 1, 6].entries()) swell(ctx, this.keys, t + k * 1.7, dur - 2, top + n, v, { attack: 6.5, release: 1.2, from: 900, to: 3400, spread: 16 });
-    }
-    if (!land && (gone > 0.7 || this.glass)) for (let b = 0; b < STEPS; b += 8) { this.thump(t + b * STEP, 0.34); this.thump(t + (b + 1) * STEP, 0.2); }
-    if (!land && turn % 4 === 3 && gone > 0.1) this.bowed(t + rand(2, 6));
-    if (talk) { this.spoke = turn; this.voices(t); }
-    if (this.at % 7 === 0) this.engine.onNowPlaying(pick(TITLES));
-    this.when = t + dur;
-    this.later(this.when - ctx.currentTime - 0.5, () => this.play());
+    this.later(0.2, () => this.play());
   }
-  /** Two sentences through each other, from where you should go next. */
-  private voices(t: number): void {
-    const { ctx } = this, l = pick(LINES.filter((q) => !!q.glass === this.glass || Math.random() < 0.25)), words = interleave(l.a, l.b);
-    const at = [-1, 1].map((s) => { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, this.side * 0.7 + s * 0.3)); p.connect(this.ch.wet); const d = ctx.createGain(); d.gain.value = 0.35 + 0.65 * this.close; p.connect(d).connect(this.ch.dry); return [p, d] as const; });
-    for (const w of words) speak(ctx, at[w.voice][0], this.engine.white, t + w.step * STEP, w.word, w.voice ? { pitch: 74, buzz: 0.34, level: 0.62, slow: 1.25 } : { pitch: 150, buzz: 0.05, level: 0.72, slow: 1.3 });
-    this.later(t - ctx.currentTime + 2 * STEP, () => { if (this.engine.events) caption(words.map((w) => (w.voice ? w.word.toUpperCase() : w.word)).join(' '), 8); });
-    this.later(t - ctx.currentTime + STEPS * STEP + 1, () => at.flat().forEach((n) => n.disconnect()));
+  /** One step: one sound, over before its own next turn. */
+  private sound({ part, note, vel, step }: Woven, t: number): void {
+    const { ctx } = this, white = this.engine.white, sour = this.landing ? 0 : (SOUR[part] ?? 0) + rand(-4, 4), f = mtof(note + sour / 100), ring = this.landing ? 2 : 1;
+    const out = ctx.createStereoPanner();
+    // the knocking comes from the nearest thing you have not looked at; the rest changes sides
+    out.pan.value = part === 'knock' ? 0.85 * this.side : PAN[part] ?? (step % 4 === 1 ? -0.7 : 0.7);
+    out.connect(part === 'cough' ? this.tubes : this.keys); // nobody coughs out on deck
+    if (part === 'low') { fmNote(ctx, out, t, f, 0.055 * vel, { ratio: 1, index: 1.6, sustainIndex: 0.1, decay: 1.1 * ring }); if (!this.landing) fmNote(ctx, out, t, f * 1.006, 0.018 * vel, { ratio: 2.76, index: 1.8, sustainIndex: 0.1, decay: 0.4 }); }
+    else if (part === 'second') fmNote(ctx, out, t, f, 0.040 * vel, { ratio: 1, index: 1.0, sustainIndex: 0.1, decay: 0.9 * ring });
+    else if (part === 'box') fmNote(ctx, out, t, f, 0.016 * vel, { ratio: 3.5, index: 0.7, sustainIndex: 0.1, decay: 0.8 * ring });
+    else if (part === 'pluck') fmNote(ctx, out, t, f, 0.065 * vel, { ratio: 0.5, index: 2.6, sustainIndex: 0.3, decay: 0.8 * ring });
+    else if (part === 'steel') fmNote(ctx, out, t, rand(150, 260), 0.045 * vel, { ratio: 1.41, index: 2.2, sustainIndex: 0.4, decay: 0.5 });
+    else if (part === 'knock') { fmNote(ctx, out, t, rand(170, 200), 0.10 * (0.4 + 0.6 * this.close), { ratio: 1.6, index: 1.2, decay: 0.16 }); noiseBurst(ctx, out, white, t, 0.06, 0.16 * (0.4 + 0.6 * this.close), 'bandpass', 900, 400, 1.5); }
+    else if (part === 'click') for (const q of [0, 0.07]) noiseBurst(ctx, out, white, t + q, 0.025, 0.12, 'bandpass', 2600 - q * 9000, 1500, 3);
+    else if (part === 'cough') { const q = rand(520, 820); noiseBurst(ctx, out, white, t, 0.16, 0.55, 'bandpass', q, q * 0.6, 2.2); noiseBurst(ctx, out, white, t, 0.10, 0.35, 'lowpass', 300, 110, 1); }
+    else if (part === 'heart') this.thump(out, t, 0.15);
+    else if (part === 'breath') this.inhale(out, t, 0.32, 0.10);
+    else if (part === 'string') swell(ctx, out, t, 0.3, note, 0.030, { attack: 0.03, release: 0.12, from: 1200, to: 3800, spread: 18 });
+    else this.scrape(out, t);
+    window.setTimeout(() => out.disconnect(), (t - ctx.currentTime + 4) * 1000);
   }
-  private thump(t: number, v: number): void {
+  private thump(out: AudioNode, t: number, v: number): void {
     const { ctx } = this, o = ctx.createOscillator(), g = ctx.createGain();
-    o.frequency.setValueAtTime(72, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.12);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.012); g.gain.setTargetAtTime(0, t + 0.03, 0.07);
-    o.connect(g).connect(this.ch.dry); o.start(t); o.stop(t + 0.6); o.onended = () => { o.disconnect(); g.disconnect(); };
+    o.frequency.setValueAtTime(78, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.12);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.012); g.gain.setTargetAtTime(0, t + 0.03, 0.06);
+    o.connect(g).connect(out); o.start(t); o.stop(t + 0.5); o.onended = () => { o.disconnect(); g.disconnect(); };
   }
   /** Metal drawn over metal, sliding down a little, or up. */
-  private bowed(t: number): void {
-    const { ctx } = this, o = ctx.createOscillator(), m = ctx.createOscillator(), d = ctx.createGain(), g = ctx.createGain(), f = rand(420, 900), len = rand(3, 5);
-    o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * rand(0.82, 1.16), t + len); m.frequency.value = f * 1.414; d.gain.value = f * 1.9;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.02, t + len * 0.8); g.gain.linearRampToValueAtTime(0, t + len);
-    m.connect(d).connect(o.frequency); o.connect(g).connect(this.ch.wet); o.start(t); m.start(t); o.stop(t + len + 0.1); m.stop(t + len + 0.1); o.onended = () => [o, m, d, g].forEach((n) => n.disconnect());
+  private scrape(out: AudioNode, t: number): void {
+    const { ctx } = this, o = ctx.createOscillator(), m = ctx.createOscillator(), d = ctx.createGain(), g = ctx.createGain(), f = rand(420, 900), len = 0.34;
+    o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * rand(0.8, 1.2), t + len); m.frequency.value = f * 1.414; d.gain.value = f * 1.9;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.035, t + len * 0.7); g.gain.linearRampToValueAtTime(0, t + len);
+    m.connect(d).connect(o.frequency); o.connect(g).connect(out); o.start(t); m.start(t); o.stop(t + len + 0.1); m.stop(t + len + 0.1); o.onended = () => [o, m, d, g].forEach((n) => n.disconnect());
   }
-  /** Something breathes in, and stops: somebody has gone, or it is 04:07 again. */
-  private gasp(level: number): void {
-    const { ctx } = this, t = ctx.currentTime + 0.05, s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain();
-    s.buffer = this.engine.white; s.loop = true; b.type = 'bandpass'; b.Q.value = 2.5; b.frequency.setValueAtTime(240, t); b.frequency.exponentialRampToValueAtTime(1900, t + 2.4);
-    g.gain.setValueAtTime(0.0005, t); g.gain.exponentialRampToValueAtTime(level, t + 2.4); g.gain.linearRampToValueAtTime(0, t + 2.44);
-    s.connect(b).connect(g).connect(this.ch.wet); g.connect(this.ch.dry); s.start(t); s.stop(t + 2.6); s.onended = () => [s, b, g].forEach((n) => n.disconnect());
+  /** Air drawn in, louder and higher, then cut off. */
+  private inhale(out: AudioNode, t: number, len: number, level: number): void {
+    const { ctx } = this, s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = this.engine.white; s.loop = true; b.type = 'bandpass'; b.Q.value = 2.5; b.frequency.setValueAtTime(240, t); b.frequency.exponentialRampToValueAtTime(1900, t + len);
+    g.gain.setValueAtTime(0.0005, t); g.gain.exponentialRampToValueAtTime(level, t + len); g.gain.linearRampToValueAtTime(0, t + len + 0.03);
+    s.connect(b).connect(g).connect(out); s.start(t); s.stop(t + len + 0.1); s.onended = () => [s, b, g].forEach((n) => n.disconnect());
   }
-  /** Somebody coughs, or turns a page. */
-  private stir(): void {
-    const { ctx } = this, t = ctx.currentTime + 0.05, white = this.engine.white;
-    if (Math.random() > this.few * 0.9 && this.few < 1) {
-      const out = ctx.createStereoPanner(), far = rand(0.35, 1);
-      out.pan.value = rand(-0.8, 0.8);
-      out.connect(this.tubes); // not heard out on deck
-      if (Math.random() < 0.5) for (let i = 0, n = 1 + Math.floor(rand(1, 3)); i < n; i++) { const at = t + i * rand(0.28, 0.4), f = rand(520, 820); noiseBurst(ctx, out, white, at, 0.16, 0.5 * far, 'bandpass', f, f * 0.6, 2.2); noiseBurst(ctx, out, white, at, 0.10, 0.35 * far, 'lowpass', 300, 110, 1); }
-      else for (const [q, l] of [[0, 0.16], [0.16, 0.3]]) noiseBurst(ctx, out, white, t + q, l, 0.16 * far, 'bandpass', rand(2600, 3600), rand(4200, 5600), 0.9);
-      window.setTimeout(() => out.disconnect(), 3000);
-    }
-    this.later(rand(7, 16), () => this.stir());
-  }
-  /** Steel under load. */
-  private creak(): void {
-    const { ctx } = this, t = ctx.currentTime + 0.05, f = rand(150, 260);
-    for (let i = 0; i < 3; i++) fmNote(ctx, this.ch.wet, t + i * rand(0.12, 0.3), f * (1 + i * 0.06), 0.018, { ratio: 1.41, index: 2.2, sustainIndex: 0.4, decay: rand(0.4, 1) });
-    this.later(rand(18, 50), () => this.creak());
+  /** The line stops; something breathes in, and after it one beat of the heart. */
+  private gasp(t: number, level: number): void {
+    this.inhale(this.keys, t, 5 * STEP, level);
+    this.thump(this.keys, t + 6 * STEP, 0.3);
   }
 }
 export const ferry = (engine: AudioEngine, ch: Channel) => new FerryPiece(engine, ch);

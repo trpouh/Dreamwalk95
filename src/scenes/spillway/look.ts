@@ -1,3 +1,4 @@
+import { tWater } from './water';
 import * as THREE from 'three';
 import { SUNLIT, SunMap } from '../shared/sunmap';
 import { rng } from '../../core/noise';
@@ -48,6 +49,7 @@ export const U = {
   tBark: photo('bark.jpg'),
   tMorning: photo('morning.jpg', 'spillway'),
   tDice: { value: dice },
+  tWater,
   ...shade.uniforms,
 };
 
@@ -165,34 +167,59 @@ export const material = new THREE.ShaderMaterial({
     }`,
 });
 
-/** Water that falls: it leaves the lip as a smooth sheet, gathers speed, and tears into comets of spray. */
-export function fallMaterial(seed: number, cover: number): THREE.ShaderMaterial {
+/** White water as photographs show it: lit from above, blue-grey in its own shadow, a little light through thin places. */
+const FOAM = /* glsl */ `
+  uniform sampler2D tWater;
+  vec3 foam(float light, float open, float thin) { return vec3(0.022, 0.036, 0.044) + vec3(0.085, 0.118, 0.135) * open + vec3(0.50, 0.57, 0.59) * light + vec3(0.02, 0.05, 0.05) * thin; }
+`;
+
+/**
+ * Water that falls. The sheet is some metres thick: each ray walks into it until
+ * it meets the relief (water.ts), which is then lit and shades itself. It leaves the
+ * lip as dark glass, gathers speed, and turns white as it tears.
+ */
+export function fallMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { ...U, uSeed: { value: seed }, uCover: { value: cover } }, side: THREE.DoubleSide, transparent: true, depthWrite: false, ...CLEAR,
+    uniforms: U, side: THREE.DoubleSide, forceSinglePass: false, transparent: true, depthWrite: false, ...CLEAR, // its far side first, then the near one
     vertexShader: `varying vec2 vP; varying vec3 vW; varying vec3 vN; void main() { vP = uv; vW = position; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: /* glsl */ `varying vec2 vP; varying vec3 vW, vN; uniform float uSeed, uCover; ${AIR}
-      /** Clots of water with a hard front below and a tail above them. q.x across, q.y seconds of fall. */
-      float comets(vec2 q, float px) {
-        float s = 0.0; for (int i = -1; i <= 1; i++) { float c = floor(q.x) + float(i), o = hash(vec2(c, 3.0 + uSeed)), y = q.y * (0.8 + 0.4 * o) + o * 17.0 + 0.55 * (noise(vec2(q.x * 7.0 + o * 9.0, q.y * 2.0)) - 0.5), row = floor(y), t = fract(y), h = hash(vec2(c * 1.7, row)), x = q.x - c - 0.25 - 0.5 * h, w = mix(0.16, 0.62, t) * (0.6 + 0.6 * h);
-          s += exp(-x * x / (w * w)) * smoothstep(0.0, 0.22, t) * pow(1.0 - t, 1.1) * 1.25 * step(0.25, h); } return mix(0.33, s, clamp(0.7 / px, 0.0, 1.0)); }
+    fragmentShader: /* glsl */ `varying vec2 vP; varying vec3 vW, vN; ${AIR} ${FOAM}
+      vec2 dX, dY; float gTorn;
+      vec4 tex(vec2 p, float size, vec2 off) { return textureGrad(tWater, p / size + off, dX / size, dY / size); }
+      /** p: metres across, metres along the fall at the speed it started with. How far the water stands out, 0..1. */
+      float coarse(vec2 p) { vec4 a = tex(p, 31.0, vec2(0.0)), b = tex(vec2(p.x, p.y + uTime * 1.1), 13.0, vec2(0.37, 0.71)); return mix(a.a * 0.75 + b.a * 0.25, 0.12 + a.r * 0.62 + b.r * 0.34 + a.a * 0.16, gTorn); }
+      float fine(vec2 p) { vec4 a = tex(vec2(p.x, p.y + uTime * 0.6), 8.5, vec2(0.13, 0.29)), b = tex(vec2(p.x, p.y - uTime * 0.5), 3.1, vec2(0.61, 0.17)); return mix((a.b + b.b) * 0.10, a.g * 0.22 + a.b * 0.10 + b.g * 0.11 + b.b * 0.07, gTorn) - 0.16 * gTorn; }
       void main() {
-        float s = uSeed * 37.0, u = vP.x + s, h = max(${f(FALL.top)} - vP.y, 0.0), t = uTime;
+        vec3 e = vW - cameraPosition, axis = vec3(vW.x - ${f(FALL.x)}, 0.0, vW.z - ${f(FALL.z)}), n = normalize(vN); float d = length(e); vec3 dir = e / d;
+        if (dot(n, normalize(axis) + vec3(0.0, 1.0, 0.0)) < 0.0) n = -n;
+        vec3 T = normalize(vec3(axis.z, 0.0, -axis.x)), D = normalize(cross(n, T)); if (D.y > 0.0) D = -D; if (dot(dir, n) > 0.0) n = -n;
+        float h = max(${f(FALL.top)} - vP.y, 0.0), t = uTime;
         // seconds since this water left the lip; drag holds it at 24 m/s
-        float e = exp(h * 9.81 / 576.0), age = 2.446 * log(e + sqrt(max(e * e - 1.0, 0.0))), q = age - t, torn = smoothstep(8.0, 62.0, h + 24.0 * (noise(vec2(u * 0.16, 2.0)) - 0.5) + 10.0 * (noise(vec2(u * 0.9, q)) - 0.5)), px = fwidth(u);
-        float w = u + (0.25 + 1.1 * torn) * (noise(vec2(u * 0.35, q * 1.1)) - 0.5) + 0.35 * torn * (noise(vec2(u * 1.3, q * 2.7)) - 0.5);
-        // folds the rock gives the sheet, filaments in it, clots in front of it
-        float fold = noise(vec2(w * 0.20, 1.0 + q * 0.10)) * 0.55 + noise(vec2(w * 0.55 + 4.0, 5.0 + q * 0.22)) * 0.45;
-        float fine = noise(vec2(w * 2.3, q * 0.9)) * 0.45 + mix(0.5, noise(vec2(w * 7.0, q * 1.6)), clamp(0.5 / (px * 7.0), 0.0, 1.0)) * 0.33 + mix(0.5, noise(vec2(w * 21.0, q * 2.6)), clamp(0.5 / (px * 21.0), 0.0, 1.0)) * 0.22;
-        float clot = comets(vec2(w * 0.55, q * 0.8), px * 0.55) * 0.42 + comets(vec2(w * 1.5 + 7.0, q * 1.3), px * 1.5) * 0.36 + comets(vec2(w * 3.9 + 3.0, q * 2.1), px * 3.9) * 0.30; vec2 cq = vec2(w * 0.24, q * 1.15); float cloud = fbm(cq + 0.5 * vec2(noise(cq * 2.1), noise(cq * 2.3 + 9.0)));
-        float sheet = fold * 0.66 + fine * 0.38, spray = clot * 0.30 + cloud * 0.30 + fine * 0.36 + fold * 0.12, body = mix(sheet, spray, torn);
-        // lit from above through its own thickness: hollows are blue-grey, ridges nearly white
-        float ridge = smoothstep(0.28, 0.72, body), slope = fold - noise(vec2((w + 0.9) * 0.20, 1.0 + q * 0.10)) * 0.55 - noise(vec2((w + 0.9) * 0.55 + 4.0, 5.0 + q * 0.22)) * 0.45;
-        vec3 c = mix(vec3(0.060, 0.092, 0.115), vec3(0.62, 0.72, 0.76), ridge * ridge * 0.55 + ridge * 0.45); c *= 0.92 + 1.9 * clamp(slope, -0.4, 0.4) * (1.0 - 0.5 * torn); c *= 0.72 + 0.56 * fold; c *= mix(0.62, 1.25, smoothstep(-70.0, 70.0, vP.y)) * mix(1.05, 0.55, smoothstep(6.0, 44.0, vW.x)); c += vec3(0.30, 0.36, 0.38) * (1.0 - torn) * pow(ridge, 4.0);
-        c = mix(c, c * vec3(1.5, 0.95, 0.55), uDay);
-        float need = mix(0.02, 0.60, 1.0 - clamp(uFlow, 0.0, 1.0)) + uCover + 0.05 * torn, a = smoothstep(need, need + 0.26, body * 0.75 + fold * 0.25);
-        a *= smoothstep(0.0, 1.0 + 3.0 * torn, vP.x - (1.0 + 3.0 * torn) * noise(vec2(7.0 + s, q * 1.3)) - 0.6 * fine);
-        float edge = uCut + 9.0 * noise(vec2(u * 0.35, 1.0)) + 16.0 * noise(vec2(u * 0.09, 4.0)); a *= smoothstep(edge, edge - 9.0, vP.y); a *= mix(0.97, 0.80, torn); if (a < 0.01) discard;
-        vec3 m = mist(vW) + vec3(0.10, 0.125, 0.135) * (1.0 - uDay); float d = length(vW - cameraPosition); gl_FragColor = vec4(expose(mix(c, m, max(haze(vW, d) * 0.70, smoothstep(-25.0, -90.0, vP.y)))), a); }`,
+        float g = exp(h * 9.81 / 576.0), age = 2.446 * log(g + sqrt(max(g * g - 1.0, 0.0))), speed = max(24.0 * tanh(age * 0.40875), 4.0);
+        gTorn = smoothstep(6.0, 58.0, h + 16.0 * (noise(vec2(vP.x * 0.16, 2.0)) - 0.5));
+        const float K = 6.5; float fold = noise(vec2(vP.x * 0.11, 3.0)) * 0.6 + noise(vec2(vP.x * 0.31, 8.0)) * 0.4;
+        vec2 p = vec2(vP.x + gTorn * 2.4 * (noise(vec2(vP.x * 0.13, (age - t) * 0.5)) - 0.5), (age - t) * K); dX = dFdx(vec2(vP.x, age * K)); dY = dFdy(vec2(vP.x, age * K));
+        // into the sheet
+        float thick = mix(0.7, 4.5, gTorn), sink = max(-dot(dir, n), 0.34); vec2 along = vec2(dot(dir, T), dot(dir, D) * K / speed) / sink * thick; float len = length(along); along *= min(1.0, 9.0 / max(len, 0.01));
+        float z = 0.0, was = 0.0, H = 0.0, over = 1.0, last = 1.0;
+        for (int i = 0; i < 9; i++) { z = (float(i) + 1.0) / 9.0; H = coarse(p + along * z); over = 1.0 - z - H; if (over < 0.0) break; was = z; last = over; }
+        if (over < 0.0) { float far = z; for (int i = 0; i < 3; i++) { z = mix(was, far, clamp(last / max(last - over, 1e-4), 0.1, 0.9)); float o = 1.0 - z - coarse(p + along * z); if (o < 0.0) { far = z; over = o; } else { was = z; last = o; } } } vec2 q = p + along * z;
+        H = coarse(q); float near = smoothstep(55.0, 12.0, d) * gTorn, det = fine(q) + near * (0.16 * tex(vec2(q.x, q.y - uTime * 0.9), 1.7, vec2(0.43, 0.83)).g + 0.10 * tex(q, 0.8, vec2(0.05, 0.37)).b - 0.10), full = H + det, s = mix(0.30, 0.22, gTorn) + 0.004 * d;
+        // slopes of the relief, then light from above and a little from the open side
+        float hx = coarse(q + vec2(s, 0.0)) + fine(q + vec2(s, 0.0)) - full, hy = coarse(q + vec2(0.0, s)) + fine(q + vec2(0.0, s)) - full; vec3 m = normalize(vec3(-hx * thick / s, -hy * thick * K / (s * speed), 1.0));
+        vec3 L = normalize(vec3(0.42 * dot(SKY, T) + 0.18, -0.74, 0.62)); float lit = max(dot(m, L), 0.0), shut = 0.0;
+        for (int i = 1; i <= 4; i++) { float k = float(i) * 0.8; vec2 o = q + vec2(L.x, L.y * K / speed) * k * 1.5; shut = max(shut, (coarse(o) + 0.5 * fine(o) * step(float(i), 2.0) - full - k * 0.10) / (0.10 + 0.05 * k)); }
+        float shadow = 1.0 - clamp(shut, 0.0, 1.0) * mix(0.5, 0.95, gTorn), hollow = smoothstep(0.12, 0.62, full), thin = smoothstep(0.45, 0.15, full); lit = clamp(lit + near * 1.5 * (tex(vec2(q.x, q.y - uTime * 0.9), 1.7, vec2(0.43, 0.83)).g - tex(vec2(q.x - 0.03, q.y - uTime * 0.9 - 0.06), 1.7, vec2(0.43, 0.83)).g), 0.0, 1.0);
+        float high = mix(0.50, 1.15, smoothstep(-70.0, 60.0, vP.y)) * mix(1.05, 0.62, smoothstep(6.0, 44.0, vW.x));
+        vec3 white = foam(pow(lit, 2.0) * shadow * 1.45, mix(0.35, 1.0, hollow) * (0.55 + 0.45 * m.z) * mix(1.0, 0.35 + 2.2 * tex(vec2(q.x, q.y - uTime * 1.3), 2.3, vec2(0.71, 0.11)).g * tex(q, 1.1, vec2(0.3, 0.9)).b * 1.6, near), thin * 0.6);
+        // still whole: dark and glassy, mirroring the opening in long glints
+        float streak = smoothstep(0.36, 0.62, tex(vec2(p.x, p.y * 0.35), 9.0, vec2(0.2, 0.5)).b + 0.35 * fold);
+        vec3 R = reflect(dir, normalize(n + T * m.x * 0.5 + D * m.y * 0.3)); float fr = 0.03 + 0.97 * pow(1.0 - clamp(abs(dot(dir, n)) + 0.1 * m.x, 0.0, 1.0), 4.0); vec3 glass = vec3(0.026, 0.062, 0.068) * (0.4 + 1.2 * fold) + vec3(0.50, 0.66, 0.70) * smoothstep(0.1, 1.0, R.y) * min(fr + 0.05, 0.5) * (0.35 + 1.3 * streak);
+        float foamy = clamp(smoothstep(6.0, 44.0, h) * 0.9 + streak * smoothstep(1.0, 16.0, h) * 0.7, 0.0, 1.0);
+        vec3 c = mix(glass, white, foamy) * high * (0.50 + 1.0 * fold); c = mix(c, c * vec3(1.5, 0.95, 0.55), uDay);
+        // less water: first the hollows open, then the rest
+        float need = mix(-0.25, 0.95, pow(1.0 - clamp(uFlow, 0.0, 1.0), 0.8)) + 0.18 * gTorn, a = smoothstep(need, need + 0.16, full + 0.25 * (fold - 0.5) + 0.10 * (1.0 - gTorn));
+        a *= smoothstep(0.0, 1.0 + 4.0 * gTorn, vP.x - 4.0 * gTorn * (1.0 - full)); float edge = uCut + 9.0 * noise(vec2(vP.x * 0.35, 1.0)) + 16.0 * noise(vec2(vP.x * 0.09, 4.0)); a *= smoothstep(edge, edge - 9.0, vP.y) * mix(0.96, 0.985, gTorn); if (a < 0.01) discard;
+        vec3 air = mist(vW) + vec3(0.06, 0.078, 0.085) * (1.0 - uDay); gl_FragColor = vec4(expose(mix(c, air, max(haze(vW, d) * 0.30, smoothstep(-25.0, -90.0, vP.y)))), a); }`,
   });
 }
 
@@ -203,9 +230,9 @@ export const tornMaterial = new THREE.ShaderMaterial({
     void main() { float i = float(gl_InstanceID), T = 5.6, age = fract(uTime / T + aAt.w) * T, c = cosh(age * 0.40875), h = 58.7156 * log(c), v = 24.0 * tanh(age * 0.40875), out1 = aAt.y + 0.55 * age, w = 0.45 + 1.5 * fract(i * 0.377) + 0.16 * age; vI = i; vQ = position.xy;
       vec3 p = vec3(${f(FALL.x)} + cos(aAt.x) * (${f(FALL.r)} + out1), ${f(FALL.top)} - h - 2.0 * aAt.z, ${f(FALL.z)} + sin(aAt.x) * (${f(FALL.r)} + out1)); vec4 q = viewMatrix * vec4(p, 1.0); q.xy += position.xy * vec2(w, w + v * 0.24); vW = p;
       vA = smoothstep(0.5, 2.2, age) * smoothstep(T, T - 1.2, age) * smoothstep(0.35, 1.0, uFlow) * step(p.y, uCut) * smoothstep(3.0, 9.0, -q.z); gl_Position = projectionMatrix * q; }`,
-  fragmentShader: /* glsl */ `varying vec2 vQ; varying float vI, vA; varying vec3 vW; ${AIR}
-    void main() { vec2 q = vQ * 2.0; q.x += 0.5 * (noise(vec2(vQ.y * 5.0, vI)) - 0.5); float r = length(q); if (r > 1.0) discard; float n = noise(vec2(vQ.x * 9.0, vQ.y * 5.0) + vI * 7.3) * 0.5 + noise(vec2(vQ.x * 23.0, vQ.y * 11.0) + vI * 3.1) * 0.5, a = (1.0 - r * r) * smoothstep(0.28, 0.85, n + 0.35 * (1.0 - r) - 0.12 * vQ.y) * vA * 0.62; if (a < 0.01) discard;
-      vec3 c = mix(vec3(0.20, 0.26, 0.285), vec3(0.66, 0.76, 0.79), n) * mix(0.70, 1.20, smoothstep(-60.0, 50.0, vW.y)); gl_FragColor = vec4(expose(mix(c, mist(vW) * 1.3, haze(vW, length(vW - cameraPosition)) * 0.7)), a); }`,
+  fragmentShader: /* glsl */ `varying vec2 vQ; varying float vI, vA; varying vec3 vW; ${AIR} ${FOAM}
+    void main() { vec2 q = vQ * 2.0, o = vec2(hash(vec2(vI, 3.0)), hash(vec2(vI, 9.0))), p = vec2(vQ.x * 0.16, -vQ.y * 0.13) + o; float r = length(q); if (r > 1.0) discard; vec4 w = texture2D(tWater, p); float k = w.r * 0.5 + w.g * 0.5, up = texture2D(tWater, p - vec2(0.004, 0.014)).g - w.g, a = (1.0 - r * r) * smoothstep(0.34, 0.66, k + 0.45 * (1.0 - r) - 0.16 - 0.10 * vQ.y) * vA * 0.75; if (a < 0.01) discard;
+      vec3 c = foam(clamp(0.42 - 1.6 * up, 0.0, 1.0), k, 0.3) * mix(0.60, 1.15, smoothstep(-60.0, 50.0, vW.y)); gl_FragColor = vec4(expose(mix(c, mist(vW) * 1.3, haze(vW, length(vW - cameraPosition)) * 0.7)), a); }`,
 });
 
 /** Water in the gaps of the pipe and out of the burst: uv.x round it, uv.y metres along. */
@@ -213,10 +240,10 @@ export function jetMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: { ...U, uOn: { value: 1 } }, side: THREE.DoubleSide, transparent: true, depthWrite: false, ...CLEAR,
     vertexShader: `varying vec2 vP; varying vec3 vW, vN; void main() { vP = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: /* glsl */ `varying vec2 vP; varying vec3 vW, vN; uniform float uOn; ${AIR}
-      void main() { float y = vP.y - uTime * 15.0, x = vP.x * 30.0 + 1.5 * noise(vec2(vP.x * 9.0, y * 0.25)); float b = noise(vec2(x, y * 0.22)) * 0.45 + noise(vec2(x * 2.7, y * 0.5)) * 0.33 + noise(vec2(x * 7.0, y * 1.1)) * 0.22;
-        vec3 n = normalize(vN), v = normalize(cameraPosition - vW); float rim = abs(dot(n, v)); vec3 c = mix(vec3(0.055, 0.085, 0.100), vec3(0.66, 0.77, 0.80), smoothstep(0.28, 0.72, b)) * (0.55 + 0.55 * max(n.y, 0.0) + 0.15 * rim); float need = mix(1.0, 0.02, uOn), a = smoothstep(need, need + 0.34, b) * smoothstep(0.0, 0.45, rim + 0.5 * b - 0.15); if (a < 0.01) discard;
-        float d = length(vW - cameraPosition); gl_FragColor = vec4(expose(mix(c, mist(vW), haze(vW, d))), a * 0.93); }`,
+    fragmentShader: /* glsl */ `varying vec2 vP; varying vec3 vW, vN; uniform float uOn; ${AIR} ${FOAM}
+      void main() { vec2 p = vec2(vP.x * 2.0, (vP.y - uTime * 15.0) / 60.0); vec4 a1 = texture2D(tWater, p), b1 = texture2D(tWater, p * vec2(3.0, 2.1) + vec2(0.3, uTime * 0.12)); float b = a1.r * 0.35 + a1.g * 0.20 + b1.g * 0.15 + b1.b * 0.45, up = texture2D(tWater, p - vec2(0.004, 0.012)).g - a1.g + 0.6 * (texture2D(tWater, p * vec2(3.0, 2.1) + vec2(0.296, uTime * 0.12 - 0.012)).g - b1.g);
+        vec3 n = normalize(vN), v = normalize(cameraPosition - vW); float rim = abs(dot(n, v)); vec3 c = foam(clamp(0.04 + 0.35 * max(n.y, 0.0) + 0.10 * rim - 2.2 * up, 0.0, 1.0) * (0.25 + 1.3 * b), smoothstep(0.25, 0.75, b), 0.4); float need = mix(1.0, 0.05, uOn), a = smoothstep(need, need + 0.30, b) * smoothstep(0.05, 0.50, rim + 0.8 * b - 0.25); if (a < 0.01) discard;
+        float d = length(vW - cameraPosition); gl_FragColor = vec4(expose(mix(c, mist(vW), haze(vW, d))), a * 0.95); }`,
   });
 }
 
