@@ -37,6 +37,13 @@ export class Kit {
     return group;
   }
 
+  /** Copies that stay where they are, with all their surfaces. */
+  copies(name: string, places: readonly THREE.Matrix4[]): THREE.Group {
+    const group = new THREE.Group();
+    this.waiting.push(() => { for (const g of this.find(name)) { const m = new THREE.InstancedMesh(g, this.material, places.length); places.forEach((p, i) => m.setMatrixAt(i, p)); m.frustumCulled = false; group.add(m); } });
+    return group;
+  }
+
   /** Many copies of a model with one surface. */
   many(name: string, count: number, material = this.material, prepare?: (g: THREE.BufferGeometry) => void): THREE.InstancedMesh {
     const m = new THREE.InstancedMesh(new THREE.BufferGeometry(), material, count);

@@ -3,9 +3,10 @@ import { Player } from '../../core/player';
 import { snowStep } from '../../audio/sfx';
 import { bell as bellVoice, mtof } from '../../audio/synth';
 import { drift } from '../shared/particles';
-import { Crows, Man, buildBells, buildCathedral } from './build';
+import { Kit } from '../shared/kit';
+import { Crowd, Crows, Man, buildBells, buildCathedral } from './build';
 import { START, TOWERS } from './layout';
-import { U, buildSky } from './look';
+import { U, buildSky, material } from './look';
 import type { GameScene, SceneContext, SceneDef } from '../types';
 
 /**
@@ -13,7 +14,7 @@ import type { GameScene, SceneContext, SceneDef } from '../types';
  * hat on the snowy ridge of a cathedral, and five bells nobody has rung for a
  * long time. Seen from behind him.
  */
-const FOG = 0.0125, CLEAR = 0.0042;
+const FOG = 0.0105, CLEAR = 0.0042;
 const PRINTS = 220;
 
 export const steeples: SceneDef = {
@@ -24,8 +25,8 @@ export const steeples: SceneDef = {
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(46, innerWidth / innerHeight, 0.15, 1800);
-    const { world, objects } = buildCathedral();
-    const bells = buildBells(scene), man = new Man(), crows = new Crows();
+    const kit = new Kit('steeples', material), { world, objects } = buildCathedral(kit);
+    const bells = buildBells(scene, kit), man = new Man(kit), crows = new Crows(), crowd = new Crowd(kit);
     const snow = drift({ count: 900, size: 26, velocity: [0.7, -0.8, 0.25], color: 0xf2f2f2, px: 7, opacity: 0.6 });
 
     // his footprints
@@ -34,7 +35,7 @@ export const steeples: SceneDef = {
     prints.frustumCulled = false;
     prints.renderOrder = 1;
     const nowhere = new THREE.Matrix4().makeScale(0, 0, 0), mark = new THREE.Matrix4();
-    scene.add(buildSky(), ...objects, man.group, crows.mesh, snow.points, prints);
+    scene.add(buildSky(), ...objects, man.group, crows.mesh, crowd.group, snow.points, prints);
 
     const player = new Player(camera, world, { walk: 3.1, sprint: 5.6, jump: 6, eye: 1.7, smoothSteps: true });
     let foot = 0, dist = 9, rung = 0, dawn = 0, falling = false, told = 0, safeFor = 0;
@@ -43,7 +44,7 @@ export const steeples: SceneDef = {
       snowStep(ctx.audio);
       const { x, y, z } = player.pos, s = side * 0.12;
       foot++;
-      mark.makeRotationY(man.yaw).setPosition(x + Math.cos(man.yaw) * s, y + 0.022, z - Math.sin(man.yaw) * s);
+      mark.makeRotationY(man.yaw).setPosition(x + Math.cos(man.yaw) * s, y + 0.085, z - Math.sin(man.yaw) * s);
       prints.setMatrixAt(foot % PRINTS, mark);
       prints.instanceMatrix.needsUpdate = true;
     };
@@ -67,6 +68,7 @@ export const steeples: SceneDef = {
       if (!b.rung) {
         b.rung = true;
         rung++;
+        crowd.call(rung, TOWERS[i].x, TOWERS[i].z);
         // somewhere out there another tower answers
         for (let k = 0; k < 3; k++) toll(note + 7, 0.3, 4.2 + k * 1.9, true);
         if (rung === bells.length) TOWERS.forEach((t, n) => { for (let k = 0; k < 4; k++) toll(t.note + (k % 2 ? 12 : 0), 0.34, 7 + n * 0.55 + k * 2.75, true); });
@@ -89,12 +91,14 @@ export const steeples: SceneDef = {
     return {
       scene, camera, player,
       hint: 'WASD WALK  ·  MOUSE LOOK  ·  SPACE JUMP  ·  E RING',
-      post: { grain: 1, fringe: 0, vignette: 0.62, tv: 0, bloom: 0.35 },
+      post: { grain: 0, film: 1, fringe: 0, vignette: 0.55, tv: 0, bloom: 0.3, photo: 1 },
       music: 'steeples',
-      debug: { world, bells, TOWERS, ring, man, get rung() { return rung; }, get dawn() { return dawn; } },
+      loading: kit.ready,
+      debug: { world, bells, TOWERS, ring, man, crowd, get rung() { return rung; }, get dawn() { return dawn; } },
       enter() {
         rung = dawn = 0;
         falling = false;
+        crowd.reset();
         for (const b of bells) { b.rung = false; b.swing = b.speed = 0; }
         for (let i = 0; i < PRINTS; i++) prints.setMatrixAt(i, nowhere);
         prints.instanceMatrix.needsUpdate = true;
@@ -116,6 +120,7 @@ export const steeples: SceneDef = {
         player.update(dt, active);
         man.update(dt, t, player.pos, player.vel.x, player.vel.z, player.onGround);
         follow(dt);
+        crowd.update(dt, t);
 
         // a slip: back to where he last stood firmly
         if (player.onGround && player.pos.y > -20) {

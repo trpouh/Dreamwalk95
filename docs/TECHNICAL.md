@@ -51,7 +51,7 @@ src/
                        and the mesh builder for it), city.ts, shade.ts (shadows), world.ts
                        (grid collision), craft.ts (flying), traffic.ts, helium.ts (fuel, gauge)
     steeples/          A Thousand Steeples: layout.ts (ridges and bell towers), build.ts
-                       (cathedral, city, the man, crows), look.ts (black-and-white shader)
+                       (places the models, collision, the man, the crowd, crows), look.ts (black-and-white shader)
     amber/             Amber Hills: layout.ts (heights, stones), look.ts (cel shader, painted
                        sky), land.ts (grass, tower, trees), horse.ts (gaits, riding), rider.ts
     moons/             Two Moons: layout.ts (lamps, rocks), look.ts (realistic stone,
@@ -228,14 +228,18 @@ optional PS1 mode, grain and a vignette.
   about 1.8 m can be jumped).
 - **Fog is the sky.** `air()` in `look.ts` colours both, so nothing has a visible end.
 - **Falling** fades to where he last stood safely.
-- The mesh builder `Ink` is shared with Helium City, the shader is not.
+- **Shapes** come from `tools/steeples`: `gothic.py` (arches, tracery, pinnacles), `church.py`, `town.py`. The boxes you
+  stand on are in `footing()` in `build.ts` and must match; both read `layout.ts`.
+- **The court** (`COURT`) follows a reference photograph, seen best from the western ridge. `Crowd` lets twelve more
+  people out of its doors for every bell.
+- **Old print:** `post.photo` in `core/retro.ts` gives hard blacks, uneven development, scratches and dust.
 - **Sound:** the scene sends `bells` (0 to 5); each adds a voice to the organ.
 
 ## Models from Blender
 
-- **Where:** `tools/shared/sculpt.py` is the kit (tubes, lathes, skins, clay, baked shade); `tools/amber` and
-  `tools/drowned` hold the models. All of it is code, in the game's own coordinates.
-- **Build:** `sh tools/amber/build.sh` or `sh tools/drowned/build.sh` (Blender 5.2, `npx`; under a minute each).
+- **Where:** `tools/shared/sculpt.py` is the kit (tubes, lathes, skins, clay, baked shade); `tools/amber`,
+  `tools/drowned` and `tools/steeples` hold the models. All of it is code, in the game's own coordinates.
+- **Build:** `sh tools/<world>/build.sh` (Blender 5.2, `npx`; under a minute each).
   They write `public/models/<world>.glb`. Commit the result: the site's build does not run Blender.
 - **Loading:** `shared/kit.ts`. `kit.part('name')` returns a group that fills itself once the file is there; the
   world hands `kit.ready` to `loading`. A material called `k5s1` in Blender becomes surface 5, seed 1 in the shader.

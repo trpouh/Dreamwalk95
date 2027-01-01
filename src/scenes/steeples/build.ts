@@ -1,215 +1,104 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BoxWorld } from '../../core/boxWorld';
 import { fbm, rng } from '../../core/noise';
-import { Ink } from '../helium/ink';
-import { FLOOR, PINNACLES, RIDGES, STREET, TOWERS } from './layout';
-import { AIR, M, U, material } from './look';
+import type { Kit } from '../shared/kit';
+import { COURT, DOORS, FLOOR, PINNACLES, RIDGES, STREET, TOWERS } from './layout';
+import { AIR, U } from './look';
 
-/** The cathedral and the city around it. Faces are collected with `Ink`, as in Helium City, but shaded by look.ts. */
+/** The cathedral, the court and the city around them. The shapes are Blender models (tools/steeples); this file places them and says where you can stand. */
 
-const mesh = (g: THREE.BufferGeometry) => { const m = new THREE.Mesh(g, material); m.frustumCulled = false; return m; };
+const UP = new THREE.Vector3(0, 1, 0);
+const place = (x: number, y: number, z: number, turn = 0, sx = 1, sy = sx, sz = sx) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, turn), new THREE.Vector3(sx, sy, sz));
 
-/** A spire: storeys that shrink, a cornice on each, and crockets up its eight edges. */
-function spire(k: Ink, x: number, y: number, z: number, r: number, h: number, storeys: number, crockets: number): void {
-  const p: [number, number, number][] = [];
-  for (let i = 0; i < storeys; i++) {
-    const t = i / storeys, u = (i + 1) / storeys, a = r * (1 - t) ** 0.85, b = r * (1 - u * 0.985) ** 0.85;
-    p.push([a, h * t, M.stone], [a * 0.8 + b * 0.2, h * (t + (u - t) * 0.8), M.stone], [a * 0.8 + b * 0.2 + r * 0.09, h * (t + (u - t) * 0.86), M.stone], [a * 0.8 + b * 0.2 + r * 0.09, h * (t + (u - t) * 0.93), M.stone]);
-  }
-  p.push([0.02, h, 0]);
-  k.turn(x, y, z, p, 0.3, 8);
-  // a finial, and leaves of stone on every edge
-  k.box(x - r * 0.07, y + h * 0.95, z - r * 0.07, x + r * 0.07, y + h * 1.06, z + r * 0.07, M.stone);
-  k.box(x - r * 0.2, y + h * 1.0, z - r * 0.06, x + r * 0.2, y + h * 1.025, z + r * 0.06, M.stone);
-  for (let i = 0; i < crockets; i++) {
-    const t = (i + 0.5) / crockets, q = r * (1 - t) ** 0.85 * 1.05, s = r * 0.085 * (1.15 - t * 0.6);
-    for (let e = 0; e < 8; e++) {
-      const a = (e / 8) * Math.PI * 2, cx = x + Math.sin(a) * q, cz = z + Math.cos(a) * q, cy = y + h * t;
-      k.box(cx - s, cy, cz - s, cx + s, cy + s * 1.7, cz + s, M.stone, 0, { ix: -s * 0.35, iz: -s * 0.35 });
-    }
-  }
-}
-
-/** A pointed arch as dark tracery on a wall facing z (or x when turned). */
-function arch(k: Ink, x: number, y: number, z: number, w: number, h: number, turned: boolean, thick: number): void {
-  const N = 6, at = (u: number, v: number, t: number): [number, number, number] => (turned ? [x + t, y + v, z + u] : [x + u, y + v, z + t]);
-  // two arcs that meet in a point, as a band
-  for (const s of [-1, 1]) for (let i = 0; i < N; i++) {
-    const a = (i / N) * 1.05, b = ((i + 1) / N) * 1.05, R = w;
-    const p = (g: number, r: number) => [s * (w / 2 - R + Math.cos(g) * r), h - w * 0.87 + Math.sin(g) * r] as const;
-    const [u0, v0] = p(a, R), [u1, v1] = p(b, R), [u2, v2] = p(b, R + 0.35), [u3, v3] = p(a, R + 0.35);
-    for (const t of [-thick, thick]) k.quad(at(u0, v0, t), at(u1, v1, t), at(u2, v2, t), at(u3, v3, t), M.stone, 0);
-    k.quad(at(u0, v0, -thick), at(u1, v1, -thick), at(u1, v1, thick), at(u0, v0, thick), M.stone, 0);
-  }
-}
-
-function ridges(k: Ink, world: BoxWorld): void {
-  const dice = rng(3);
+/** What carries you: the same boxes the models were drawn around. */
+function footing(): BoxWorld {
+  const world = new BoxWorld(() => STREET), F = FLOOR;
   for (const g of RIDGES) {
-    const alongX = g.axis === 'x', h = g.w / 2;
-    const put = (a0: number, a1: number, b0: number, b1: number, y0: number, y1: number, kind: number, o = {}) =>
-      alongX ? k.box(a0, y0, g.at + b0, a1, y1, g.at + b1, kind, dice(), o) : k.box(g.at + b0, y0, a0, g.at + b1, y1, a1, kind, dice(), o);
-    const steps = g.y0 === g.y1 ? 1 : Math.round(Math.abs(g.y1 - g.y0) / 0.28), len = (g.to - g.from) / steps;
+    const h = g.w / 2, steps = g.y0 === g.y1 ? 1 : Math.round(Math.abs(g.y1 - g.y0) / 0.28), len = (g.to - g.from) / steps;
     for (let i = 0; i < steps; i++) {
       const y = steps === 1 ? g.y0 : g.y0 + ((g.y1 - g.y0) * i) / (steps - 1), a = g.from + len * i, b = a + len;
-      put(a, b, -h, h, y - 0.9, y - 0.08, M.stone, { under: true });
-      if (alongX) world.add(a, y - 4, g.at - h, b, y, g.at + h); else world.add(g.at - h, y - 4, a, g.at + h, y, b);
-      // the snow on it: a strip with an uneven edge
-      const n = Math.max(1, Math.round((b - a) / 0.7));
-      for (let j = 0; j < n; j++) {
-        const u = a + ((b - a) * j) / n, v = a + ((b - a) * (j + 1)) / n;
-        const e = (t: number, s: number) => s * (h - 0.05 - 0.22 * fbm(t * 1.4 + s * 50 + g.at, 3, 2, 9)), top = y + 0.015;
-        const P = (t: number, s: number, up: number): [number, number, number] => (alongX ? [t, up, g.at + s] : [g.at + s, up, t]);
-        k.quad(P(u, e(u, 1), top), P(v, e(v, 1), top), P(v, e(v, -1), top), P(u, e(u, -1), top), M.snow, 0);
-        for (const s of [-1, 1]) k.quad(P(u, e(u, s) * 1.04, top - 0.13), P(v, e(v, s) * 1.04, top - 0.13), P(v, e(v, s), top), P(u, e(u, s), top), M.snow, 0);
-      }
-    }
-    const lo = Math.min(g.y0, g.y1), a = g.from, b = g.to;
-    if (g.body === 'roof') {
-      // a steep roof falls away on both sides, down to walls with buttresses
-      const Hw = 10, eaves = lo - 17, P = (t: number, s: number, y: number): [number, number, number] => (alongX ? [t, y, g.at + s] : [g.at + s, y, t]);
-      for (const s of [-1, 1]) {
-        k.quad(P(a, s * Hw, eaves), P(b, s * Hw, eaves), P(b, s * h * 0.96, lo - 0.7), P(a, s * h * 0.96, lo - 0.7), M.roof, 0.3);
-        k.quad(P(a, s * (Hw - 0.6), STREET), P(b, s * (Hw - 0.6), STREET), P(b, s * (Hw - 0.6), eaves), P(a, s * (Hw - 0.6), eaves), M.stone, 0);
-        for (let t = a + 4; t < b - 2; t += 8) {
-          put(t - 0.7, t + 0.7, s > 0 ? Hw - 0.6 : -Hw - 2.2, s > 0 ? Hw + 2.2 : -Hw + 0.6, STREET, eaves + 1, M.stone);
-          const [px, , pz] = P(t, s * (Hw + 1.2), 0);
-          spire(k, px, eaves + 1, pz, 0.9, 7.5, 3, 6);
-        }
-      }
-      for (const t of [a, b]) k.quad(P(t, -Hw, eaves), P(t, Hw, eaves), P(t, h, lo - 0.7), P(t, -h, lo - 0.7), M.stone, 0);
-    } else {
-      // a wall on slender piers with pointed arches between them
-      const n = Math.max(1, Math.round((b - a) / 9)), w = (b - a) / n;
-      for (let i = 0; i <= n; i++) {
-        const t = a + w * i, y = g.y0 + ((g.y1 - g.y0) * i) / n;
-        put(t - 0.65, t + 0.65, -h * 0.8, h * 0.8, STREET, y - 0.5, M.stone, {});
-        if (i < n) {
-          const m = t + w / 2, base = Math.min(y, g.y0 + ((g.y1 - g.y0) * (i + 1)) / n);
-          put(t, t + w, -h * 0.62, h * 0.62, base - 2.2, base - 0.5, M.stone, { under: true });
-          if (alongX) arch(k, m, base - 2.2 - w, g.at, w - 1.3, w, false, h * 0.55); else arch(k, g.at, base - 2.2 - w, m, w - 1.3, w, true, h * 0.55);
-        }
-      }
+      if (g.axis === 'x') world.add(a, y - 4, g.at - h, b, y, g.at + h); else world.add(g.at - h, y - 4, a, g.at + h, y, b);
     }
   }
-}
-
-export interface Bell { group: THREE.Group; swing: number; speed: number; rung: boolean }
-
-function towers(k: Ink, world: BoxWorld): void {
-  for (const t of TOWERS) {
-    const { x, y, z } = t, F = FLOOR;
-    k.box(x - F, y - 2.4, z - F, x + F, y - 0.05, z + F, M.stone, 0, { under: true });
-    k.box(x - F + 0.8, STREET, z - F + 0.8, x + F - 0.8, y - 2.4, z + F - 0.8, M.stone);
-    for (const s of [-1, 1]) for (const u of [-1, -0.33, 0.33, 1]) {
-      const e = u * (F - 1.4);
-      k.box(x + e - 0.5, STREET, z + s * (F - 0.6) - 0.6, x + e + 0.5, y - 3.2, z + s * (F - 0.6) + 0.6, M.stone);
-      k.box(x + s * (F - 0.6) - 0.6, STREET, z + e - 0.5, x + s * (F - 0.6) + 0.6, y - 3.2, z + e + 0.5, M.stone);
-    }
+  for (const { x, y, z, open } of TOWERS) {
     world.add(x - F, y - 6, z - F, x + F, y, z + F);
-    // snow has blown in from every side
-    for (let i = 0; i < 72; i++) {
-      const a = (i / 72) * Math.PI * 2, b = ((i + 1) / 72) * Math.PI * 2;
-      const at = (g: number, inner: boolean): [number, number, number] => { const m = (inner ? 3 + 1.6 * fbm(Math.sin(g) * 2 + x, Math.cos(g) * 2 + 7, 2, 3) : F - 0.1) / (inner ? 1 : Math.max(Math.abs(Math.sin(g)), Math.abs(Math.cos(g)))); return [x + Math.sin(g) * m, y + 0.015, z + Math.cos(g) * m]; };
-      k.quad(at(a, false), at(b, false), at(b, true), at(a, true), M.snow, 0);
-    }
-    k.quad([x - 5, y, z + 5], [x + 5, y, z + 5], [x + 5, y, z - 5], [x - 5, y, z - 5], M.floor, 0);
-    // parapets, open where a ridge arrives
-    const wall = (x0: number, z0: number, x1: number, z1: number) => { k.box(x0, y - 0.1, z0, x1, y + 1.15, z1, M.stone); world.add(x0, y - 0.1, z0, x1, y + 1.15, z1); };
+    const wall = (x0: number, z0: number, x1: number, z1: number) => world.add(x0, y - 0.1, z0, x1, y + 1.15, z1);
     for (const [side, s] of [['n', -1], ['s', 1]] as const) {
       const a = z + s * (F - 0.25);
-      if (t.open.includes(side)) { wall(x - F, a - 0.25, x - 1.6, a + 0.25); wall(x + 1.6, a - 0.25, x + F, a + 0.25); } else wall(x - F, a - 0.25, x + F, a + 0.25);
+      if (open.includes(side)) { wall(x - F, a - 0.25, x - 1.6, a + 0.25); wall(x + 1.6, a - 0.25, x + F, a + 0.25); } else wall(x - F, a - 0.25, x + F, a + 0.25);
     }
     for (const [side, s] of [['w', -1], ['e', 1]] as const) {
       const a = x + s * (F - 0.25);
-      if (t.open.includes(side)) { wall(a - 0.25, z - F, a + 0.25, z - 1.6); wall(a - 0.25, z + 1.6, a + 0.25, z + F); } else wall(a - 0.25, z - F, a + 0.25, z + F);
+      if (open.includes(side)) { wall(a - 0.25, z - F, a + 0.25, z - 1.6); wall(a - 0.25, z + 1.6, a + 0.25, z + F); } else wall(a - 0.25, z - F, a + 0.25, z + F);
     }
-    // four legs, arches between them, a gable over each, and the spire
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      const px = x + sx * 4.9, pz = z + sz * 4.9;
-      k.box(px - 1.1, y, pz - 1.1, px + 1.1, y + 11, pz + 1.1, M.stone);
-      world.add(px - 1.1, y, pz - 1.1, px + 1.1, y + 11, pz + 1.1);
-      for (const [ox, oz] of [[sx * 1.15, 0], [0, sz * 1.15]]) k.box(px + ox - 0.35, y, pz + oz - 0.35, px + ox + 0.35, y + 9.5, pz + oz + 0.35, M.stone);
-      spire(k, px + sx * 0.4, y + 11, pz + sz * 0.4, 1.25, 11, 4, 7);
-    }
-    for (const s of [-1, 1]) {
-      arch(k, x, y, z + s * 4.9, 7.6, 9.4, false, 0.7);
-      arch(k, x + s * 4.9, y, z, 7.6, 9.4, true, 0.7);
-      for (const f of [-0.75, 0.75]) {
-        k.quad([x - 4.4, y + 9, z + s * 4.9 + f], [x + 4.4, y + 9, z + s * 4.9 + f], [x + 0.1, y + 16, z + s * 4.9 + f], [x - 0.1, y + 16, z + s * 4.9 + f], M.stone, 0);
-        k.quad([x + s * 4.9 + f, y + 9, z - 4.4], [x + s * 4.9 + f, y + 9, z + 4.4], [x + s * 4.9 + f, y + 16, z + 0.1], [x + s * 4.9 + f, y + 16, z - 0.1], M.stone, 0);
-      }
-    }
-    k.box(x - 5.2, y + 9.6, z - 5.2, x + 5.2, y + 12, z + 5.2, M.stone, 0, { under: true });
-    spire(k, x, y + 12, z, 4.9, t.height, 7, 20);
-    k.box(x - 4.4, y + 7.0, z - 0.2, x + 4.4, y + 7.4, z + 0.2, M.stone, 0, { under: true });
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) world.add(x + sx * 4.9 - 1.1, y, z + sz * 4.9 - 1.1, x + sx * 4.9 + 1.1, y + 11, z + sz * 4.9 + 1.1);
   }
-  // the two spires of the photograph, either side of the wall
-  for (const s of [-1, 1]) {
-    const x = s * 4.5;
-    k.turn(x, STREET, 0, [[1.12, 0, M.stone], [1.12, -STREET + 1.7, M.stone], [1.36, -STREET + 2.0, M.stone], [1.36, -STREET + 3.7, M.stone], [1.3, -STREET + 3.8, 0]], 0, 8);
-    for (let e = 0; e < 8; e++) {
-      const a = (e / 8) * Math.PI * 2 + 0.39, px = x + Math.sin(a) * 1.24, pz = Math.cos(a) * 1.24;
-      k.box(px - 0.09, STREET, pz - 0.09, px + 0.09, 3.8, pz + 0.09, M.stone);
-      spire(k, px, 3.6, pz, 0.2, 1.9, 3, 5);
-    }
-    k.turn(x, 3.75, 0, [[1.34, 0, M.snow], [1.02, 0.07, 0]], 0, 8);
-    spire(k, x, 3.75, 0, 1.06, 9, 6, 14);
-    world.add(x - 1.15, -20, -1.15, x + 1.15, 20, 1.15);
-  }
-  for (const [x, z] of PINNACLES) { k.box(x - 0.42, -1, z - 0.42, x + 0.42, 1.5, z + 0.42, M.stone); spire(k, x, 1.5, z, 0.5, 4.2, 3, 6); world.add(x - 0.42, -1, z - 0.42, x + 0.42, 6, z + 0.42); }
+  for (const s of [-1, 1]) world.add(s * 4.5 - 1.15, -20, -1.15, s * 4.5 + 1.15, 20, 1.15);
+  for (const [x, z] of PINNACLES) world.add(x - 0.42, -1, z - 0.42, x + 0.42, 6, z + 0.42);
+  return world;
 }
 
-export function buildBells(scene: THREE.Scene): Bell[] {
+function masonry(kit: Kit): THREE.Object3D[] {
+  const rails: THREE.Matrix4[] = [], gates: THREE.Matrix4[] = [], bays: THREE.Matrix4[] = [], spans: THREE.Matrix4[] = [];
+  for (const t of TOWERS) for (const [side, dx, dz, turn] of [['s', 0, 1, 0], ['e', 1, 0, Math.PI / 2], ['n', 0, -1, Math.PI], ['w', -1, 0, -Math.PI / 2]] as const)
+    (t.open.includes(side) ? gates : rails).push(place(t.x + dx * (FLOOR - 0.25), t.y, t.z + dz * (FLOOR - 0.25), turn));
+  for (const g of RIDGES) {
+    const x = g.axis === 'x', at = (t: number, side: number) => (x ? [t, g.at + side] : [g.at - side, t]) as [number, number];
+    if (g.body === 'roof') {
+      // church walls under the eaves, both sides
+      for (let t = g.from + 4; t <= g.to - 3; t += 8) for (const s of [-1, 1]) {
+        const [px, pz] = at(t, s * 9.4);
+        bays.push(place(px, Math.min(g.y0, g.y1) - 17, pz, (x ? 0 : -Math.PI / 2) + (s < 0 ? Math.PI : 0)));
+      }
+    } else {
+      const n = Math.max(1, Math.round((g.to - g.from) / 9)), w = (g.to - g.from) / n;
+      for (let i = 0; i < n; i++) {
+        const [px, pz] = at(g.from + w * i, 0), y = g.y0 + ((g.y1 - g.y0) * i) / n, y1 = g.y0 + ((g.y1 - g.y0) * (i + 1)) / n;
+        spans.push(place(px, Math.min(y, y1), pz, x ? 0 : -Math.PI / 2, w / 9, 1, Math.min(1, g.w / 1.9)));
+      }
+    }
+  }
+  return [
+    kit.copies('spire', TOWERS.map((t) => place(t.x, t.y + 12, t.z, 0, 1, t.height / 40, 1))), kit.copies('belfry', TOWERS.map((t) => place(t.x, t.y, t.z))), kit.copies('base', TOWERS.map((t) => place(t.x, t.y, t.z))),
+    kit.copies('rail', rails), kit.copies('gate', gates), kit.copies('bay', bays), kit.copies('span', spans),
+    kit.copies('turret', [-1, 1].map((s) => place(s * 4.5, 0, 0))), kit.copies('pinnacle', PINNACLES.map(([x, z]) => place(x, 0, z))),
+    kit.part('paths'), kit.part('snow'), kit.part('roofs'), kit.part('court'), kit.part('field'),
+  ];
+}
+
+export interface Bell { group: THREE.Group; swing: number; speed: number; rung: boolean }
+export function buildBells(scene: THREE.Scene, kit: Kit): Bell[] {
   return TOWERS.map((t) => {
-    const k = new Ink(), r = 0.95 + (60 - t.note) * 0.035;
-    k.turn(0, 0, 0, [[r * 1.02, -2.9, M.bronze], [r * 0.98, -2.72, M.bronze], [r * 0.8, -2.3, M.bronze], [r * 0.62, -1.6, M.bronze], [r * 0.55, -1.05, M.bronze], [r * 0.3, -0.75, M.bronze], [0, -0.7, 0]], 0, 28);
-    k.turn(0, 0, 0, [[0.05, -0.8, M.bronze], [0.05, -2.8, M.bronze], [0.2, -2.95, M.bronze], [0.14, -3.2, M.bronze], [0, -3.25, 0]], 0, 8);
-    k.box(-0.9, -0.75, -0.17, 0.9, -0.1, 0.17, M.stone, 0, { under: true });
     const group = new THREE.Group();
-    group.add(mesh(k.geometry()));
+    group.add(kit.part('bell'));
+    group.scale.setScalar(0.95 + (60 - t.note) * 0.035);
     group.position.set(t.x, t.y + 7.1, t.z);
     scene.add(group);
     return { group, swing: 0, speed: 0, rung: false };
   });
 }
 
-/** Gabled houses without number, and the steeples that stand among them. */
-function city(): THREE.Object3D[] {
-  const dice = rng(1905), out: THREE.Object3D[] = [], q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+/** Gabled houses without number, and the steeples that stand among them. Near ones have windows and dormers. */
+function city(kit: Kit): THREE.Object3D[] {
+  const dice = rng(1905), out: THREE.Object3D[] = [], q = new THREE.Quaternion();
   const keep = (x: number, z: number, r: number) => TOWERS.some((t) => Math.abs(x - t.x) < 11 + r && Math.abs(z - t.z) < 11 + r) || (Math.hypot(Math.abs(x) - 4, z) < 6 + r)
+    || (x > COURT.x0 - 18 - r && x < 0 && z > -15 - r && z < 62 + r)
     || RIDGES.some((g) => { const w = (g.body === 'roof' ? 14 : 3) + r, [a, b] = g.axis === 'x' ? [x, z] : [z, x]; return a > g.from - r && a < g.to + r && Math.abs(b - g.at) < w; });
-  const house = new Ink();
-  // a unit house: 1 wide, 1 long, walls 1 high, the ridge at 2.1; a chimney
-  house.quad([-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, 1, 0.5], [-0.5, 1, 0.5], M.stone, 0); house.quad([0.5, 0, -0.5], [-0.5, 0, -0.5], [-0.5, 1, -0.5], [0.5, 1, -0.5], M.stone, 0);
-  house.quad([0.5, 0, 0.5], [0.5, 0, -0.5], [0.5, 1, -0.5], [0.5, 1, 0.5], M.stone, 0); house.quad([-0.5, 0, -0.5], [-0.5, 0, 0.5], [-0.5, 1, 0.5], [-0.5, 1, -0.5], M.stone, 0);
-  for (const s of [-1, 1]) {
-    house.quad([s * 0.56, 0.9, s * 0.52], [s * 0.56, 0.9, -s * 0.52], [0, 2.1, -s * 0.52], [0, 2.1, s * 0.52], M.roof, 0.1);
-    house.quad([-s * 0.5, 1, s * 0.5], [s * 0.5, 1, s * 0.5], [0, 2.1, s * 0.5], [0, 2.1, s * 0.5], M.stone, 0);
-    house.box(s * 0.2 - 0.04, 1.5, s * 0.3 - 0.03, s * 0.2 + 0.04, 1.86, s * 0.3 + 0.03, M.stone);
-  }
-  const homes: THREE.Matrix4[] = [], tall: THREE.Matrix4[] = [];
+  const homes: THREE.Matrix4[] = [], tall: THREE.Matrix4[] = [], kinds: THREE.Matrix4[][] = [[], [], [], []], spires: THREE.Matrix4[][] = [[], []];
+  const small = new THREE.Matrix4().makeScale(1 / 11, 1 / 13, 1 / 18);
   for (let i = -46; i <= 46; i++) for (let j = -46; j <= 46; j++) {
-    const x = i * 17 + (dice() - 0.5) * 9, z = j * 17 + 30 + (dice() - 0.5) * 9, a = dice(), b = dice(), c = dice(), d = dice();
-    if (Math.hypot(x, z - 30) > 780 || keep(x, z, 7)) continue;
+    const x = i * 17 + (dice() - 0.5) * 9, z = j * 17 + 30 + (dice() - 0.5) * 9, a = dice(), b = dice(), c = dice(), d = dice(), far = Math.hypot(x, z - 30);
+    if (far > 780 || keep(x, z, 7)) continue;
     // streets bend: neighbouring houses share a direction
     const turn = Math.floor(fbm(x / 130 + 20, z / 130 + 20, 2, 4) * 9) * 0.42 + (b > 0.7 ? Math.PI / 2 : 0) + (c - 0.5) * 0.12;
-    q.setFromAxisAngle(up, turn);
-    homes.push(new THREE.Matrix4().compose(new THREE.Vector3(x, STREET, z), q, new THREE.Vector3(9 + a * 5, 9 + b * 9 + (d > 0.93 ? 9 : 0), 14 + c * 9)));
-    if (d < 0.13) tall.push(new THREE.Matrix4().compose(new THREE.Vector3(x + 6, STREET, z + 4), q, new THREE.Vector3(1, 1, 1).multiplyScalar(0.62 + a * a * 0.95)));
+    q.setFromAxisAngle(UP, turn);
+    const home = new THREE.Matrix4().compose(new THREE.Vector3(x, STREET, z), q, new THREE.Vector3(9 + a * 5, 9 + b * 9 + (d > 0.93 ? 9 : 0), 14 + c * 9));
+    homes.push(home);
+    if (far < 210) kinds[(i * 7 + j * 3 + 999) % 3].push(home.clone().multiply(small)); else kinds[3].push(home);
+    if (d < 0.13) { const t = new THREE.Matrix4().compose(new THREE.Vector3(x + 6, STREET, z + 4), q, new THREE.Vector3(1, 1, 1).multiplyScalar(0.62 + a * a * 0.95)); tall.push(t); spires[far < 260 ? 0 : 1].push(t); }
   }
-  const inst = (g: THREE.BufferGeometry, list: THREE.Matrix4[]) => { const o = new THREE.InstancedMesh(g, material, list.length); list.forEach((v, i) => o.setMatrixAt(i, v)); o.frustumCulled = false; out.push(o); };
-  inst(house.geometry(), homes);
-  const st = new Ink();
-  st.box(-3, 0, -3, 3, 27, 3, M.stone); st.box(-3.4, 26, -3.4, 3.4, 27.6, 3.4, M.stone);
-  spire(st, 0, 27.5, 0, 2.9, 34, 5, 11);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) spire(st, sx * 2.9, 27.5, sz * 2.9, 0.7, 7, 2, 3);
-  inst(st.geometry(), tall);
-
-  const street = new Ink();
-  street.quad([-1200, STREET, 1200], [1200, STREET, 1200], [1200, STREET, -1200], [-1200, STREET, -1200], M.stone, 0);
-  out.push(mesh(street.geometry()));
+  kinds.forEach((list, i) => out.push(kit.copies(`house${i}`, list)));
+  spires.forEach((list, i) => out.push(kit.copies(`steeple${i}`, list)));
 
   // windows and lanterns that answer the bells, a fifth of them each time
   const pos: number[] = [], turnOn: number[] = [];
@@ -222,7 +111,7 @@ function city(): THREE.Object3D[] {
     uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */ `attribute float aOn; varying float vA; uniform float uLit, uFog, uTime;
       void main() { vec4 v = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * v; float d = length(v.xyz);
-        vA = clamp((uLit - aOn) * 2.0, 0.0, 1.0) * exp(-pow(d * uFog, 1.25) * 0.3) * (0.9 + 0.1 * sin(uTime * 3.0 + aOn * 50.0)); gl_PointSize = clamp(1500.0 / d, 3.0, 26.0); }`,
+        vA = clamp((uLit - aOn) * 2.0, 0.0, 1.0) * exp(-pow(d * uFog, 1.6) * 0.3) * (0.9 + 0.1 * sin(uTime * 3.0 + aOn * 50.0)); gl_PointSize = clamp(1500.0 / d, 3.0, 26.0); }`,
     fragmentShader: /* glsl */ `varying float vA; uniform float uDawn; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(mix(vec3(0.9), vec3(1.0, 0.78, 0.45), uDawn) * vA * (smoothstep(0.4, 0.15, d) + 0.3 * pow(max(0.0, 1.0 - d), 2.0)), 1.0); }`,
   }));
   lights.frustumCulled = false;
@@ -230,11 +119,8 @@ function city(): THREE.Object3D[] {
   return out;
 }
 
-export function buildCathedral(): { world: BoxWorld; objects: THREE.Object3D[] } {
-  const k = new Ink(), world = new BoxWorld(() => STREET);
-  ridges(k, world);
-  towers(k, world);
-  return { world, objects: [mesh(k.geometry()), ...city()] };
+export function buildCathedral(kit: Kit): { world: BoxWorld; objects: THREE.Object3D[] } {
+  return { world: footing(), objects: [...masonry(kit), ...city(kit)] };
 }
 
 /* ---------------- the man ---------------- */
@@ -243,32 +129,19 @@ export class Man {
   readonly group = new THREE.Group();
   /** Direction he faces. */
   yaw = 0;
-  private legs: THREE.Mesh[] = [];
-  private coat: THREE.Object3D;
+  private legs: THREE.Object3D[] = [];
+  private cloak: THREE.Object3D;
   private head: THREE.Object3D;
   private phase = 0;
   private stride = 0;
   /** Called whenever a foot comes down: -1 left, 1 right. */
   onStep: ((side: number) => void) | null = null;
 
-  constructor() {
-    const leg = new Ink();
-    leg.box(-0.095, -0.82, -0.1, 0.095, 0.05, 0.1, M.coat); leg.box(-0.09, -0.9, -0.24, 0.09, -0.8, 0.11, M.coat, 0, { under: true });
-    const lg = leg.geometry();
-    for (const s of [-1, 1]) { const l = mesh(lg); l.position.set(s * 0.115, 0.9, 0); this.legs.push(l); this.group.add(l); }
-    // a long coat with the collar up, hands in its pockets
-    const oval = (p: readonly (readonly [number, number, number?])[], flat: number, segs = 20) => { const k = new Ink(); k.turn(0, 0, 0, p, 0, segs); return k.geometry().scale(1, 1, flat); };
-    const parts = [oval([[0.335, 0.42, M.coat], [0.29, 0.8, M.coat], [0.235, 1.08, M.coat], [0.265, 1.32, M.coat], [0.255, 1.44, M.coat], [0.13, 1.54, M.coat], [0.12, 1.64, M.coat], [0.1, 1.64, 0]], 0.74)];
-    for (const s of [-1, 1]) {
-      const k = new Ink();
-      k.turn(0, 0, 0, [[0.075, -0.62, M.coat], [0.088, -0.3, M.coat], [0.1, 0, M.coat], [0.03, 0.08, 0]], 0, 10);
-      parts.push(k.geometry().rotateX(-0.12).rotateZ(s * 0.13).translate(s * 0.265, 1.4, 0));
-    }
-    this.coat = mesh(mergeGeometries(parts));
-    const hat = new Ink();
-    hat.turn(0, 0, 0, [[0.05, 1.56, M.coat], [0.09, 1.62, M.coat], [0.1, 1.72, M.coat], [0.095, 1.8, M.coat], [0.185, 1.785, M.coat], [0.19, 1.8, M.coat], [0.115, 1.815, M.coat], [0.105, 1.92, M.coat], [0.07, 1.945, M.coat], [0, 1.93, 0]], 0, 20);
-    this.head = mesh(hat.geometry());
-    this.group.add(this.coat, this.head);
+  constructor(kit: Kit) {
+    for (const s of [-1, 1]) { const l = kit.part('leg'); l.position.set(s * 0.1, 0.88, 0); this.legs.push(l); this.group.add(l); }
+    this.cloak = kit.part('cloak');
+    this.head = kit.part('head');
+    this.group.add(this.cloak, this.head);
   }
 
   update(dt: number, time: number, pos: THREE.Vector3, vx: number, vz: number, ground: boolean): void {
@@ -280,15 +153,83 @@ export class Man {
     const now = Math.floor(this.phase / Math.PI);
     if (now !== was) this.onStep?.(now % 2 ? 1 : -1);
     const s = Math.sin(this.phase);
-    this.legs[0].rotation.x = s * 0.55 * this.stride;
-    this.legs[1].rotation.x = -s * 0.55 * this.stride;
-    // the wind never leaves the coat alone
-    const wind = Math.sin(time * 1.9) * 0.5 + Math.sin(time * 3.1 + 1) * 0.3;
-    this.coat.rotation.set(-0.05 * this.stride, s * 0.05 * this.stride, wind * 0.008);
+    this.legs[0].rotation.x = s * 0.5 * this.stride;
+    this.legs[1].rotation.x = -s * 0.5 * this.stride;
+    this.cloak.rotation.set(-0.06 * this.stride, s * 0.05 * this.stride, 0);
+    // the cloak trails behind him as he goes
+    U.uDrag.value.set(vx * -0.05, vz * -0.05);
     this.head.rotation.y = Math.sin(time * 0.23) * 0.35 * (1 - this.stride);
-    this.group.position.set(pos.x, pos.y + Math.abs(Math.cos(this.phase)) * 0.035 * this.stride, pos.z);
+    this.group.position.set(pos.x, pos.y + 0.03 + Math.abs(Math.cos(this.phase)) * 0.035 * this.stride, pos.z);
     this.group.rotation.y = this.yaw;
   }
+}
+
+/* ---------------- the court ---------------- */
+
+interface Soul { door: readonly [number, number]; /** Where they stand in the end. */ x: number; z: number; /** The bell that calls them out. */ bell: number; wait: number; walked: number; long: number; yaw: number; size: number }
+
+/** People in cloaks who come out when a bell rings. One of them was there all along, walking to and fro. */
+export class Crowd {
+  readonly group = new THREE.Group();
+  private souls: Soul[] = [];
+  private mesh: THREE.InstancedMesh;
+  private tracks: THREE.InstancedMesh;
+  private m = new THREE.Matrix4();
+  private called = 0;
+  private alone = { t: 0, x: -44, z: 32, yaw: 0, still: 0 };
+  /** What they turn to: the bell that rang last. */
+  private to = new THREE.Vector2(0, 56);
+
+  constructor(kit: Kit) {
+    const dice = rng(41);
+    for (let i = 0; i < 60; i++) {
+      const bell = i % 5, door = DOORS[(i * 5 + bell) % DOORS.length];
+      // loose rings around the middle, nobody closer than a step or two
+      let x = 0, z = 0;
+      for (let k = 0; k < 40; k++) {
+        const a = dice() * Math.PI * 2, r = 4 + 12 * Math.sqrt(dice());
+        x = -31 + Math.sin(a) * r * 1.15; z = 24 + Math.cos(a) * r;
+        if (Math.hypot(x + 24, z - 14) > 3 && this.souls.every((s) => Math.hypot(s.x - x, s.z - z) > 1.7)) break;
+      }
+      this.souls.push({ door, x, z, bell, wait: 2 + dice() * 14, walked: 0, long: Math.hypot(x - door[0], z - door[1]), yaw: 0, size: 0.92 + dice() * 0.16 });
+    }
+    this.mesh = kit.many('monk', 61);
+    this.tracks = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.62, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5), new THREE.ShaderMaterial({
+      uniforms: U, transparent: true, depthWrite: false,
+      vertexShader: /* glsl */ `varying vec2 vP; varying vec3 vW; void main() { float l = length(instanceMatrix[2].xyz); vP = vec2(position.x, position.z * l); vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: /* glsl */ `varying vec2 vP; varying vec3 vW; ${AIR} void main() { float row = floor(vP.y / 0.36), s = mod(row, 2.0) * 2.0 - 1.0; vec2 q = vec2(vP.x - s * 0.12 - 0.05 * sin(row * 2.3), (fract(vP.y / 0.36) - 0.5) * 0.36); float e = length(q / vec2(0.075, 0.15));
+        float a = smoothstep(1.15, 0.75, e) * 0.55 + 0.16 * smoothstep(0.31, 0.1, abs(vP.x)); vec3 d = vW - cameraPosition; float l = length(d); gl_FragColor = vec4(mix(vec3(0.2), air(d / l), fogAt(l)), a); }`,
+    }), 61);
+    this.mesh.frustumCulled = this.tracks.frustumCulled = false;
+    this.group.add(this.mesh, this.tracks);
+  }
+
+  reset(): void { this.called = 0; for (const s of this.souls) { s.walked = 0; s.wait = 2 + ((s.size * 977) % 14); } Object.assign(this.alone, { t: 0, still: 0 }); }
+  /** A bell has rung. `nth` counts the bells that have been woken. */
+  call(nth: number, x: number, z: number): void { this.called = nth; this.to.set(x, z); this.alone.still = 16; }
+
+  update(dt: number, time: number): void {
+    const y = COURT.y + 0.06;
+    const put = (i: number, x: number, z: number, yaw: number, size: number, step: number) => this.mesh.setMatrixAt(i, this.m.makeRotationY(yaw).scale(new THREE.Vector3(size, size, size)).setPosition(x, y + step, z));
+    this.souls.forEach((s, i) => {
+      if (s.bell < this.called && s.walked < s.long) { if (s.wait > 0) s.wait -= dt; else s.walked = Math.min(s.long, s.walked + dt * 1.25); }
+      const k = s.walked / s.long, x = s.door[0] + (s.x - s.door[0]) * k, z = s.door[1] + (s.z - s.door[1]) * k, going = k > 0 && k < 1;
+      const want = going ? Math.atan2(s.door[0] - s.x, s.door[1] - s.z) : Math.atan2(x - this.to.x, z - this.to.y);
+      s.yaw += Math.atan2(Math.sin(want - s.yaw), Math.cos(want - s.yaw)) * (1 - Math.exp(-2 * dt));
+      put(i, x, z, s.yaw, k > 0 ? s.size : 0, going ? Math.abs(Math.sin(time * 4.4 + i)) * 0.05 : 0);
+      this.tracks.setMatrixAt(i, this.m.compose(new THREE.Vector3(s.door[0], y + 0.16, s.door[1]), new THREE.Quaternion().setFromAxisAngle(UP, Math.atan2(s.x - s.door[0], s.z - s.door[1])), new THREE.Vector3(1, 1, Math.max(0.001, s.walked))));
+    });
+    // the one who was already here
+    const a = this.alone, ax = -46, az = 33, bx = -16, bz = 17, far = Math.hypot(bx - ax, bz - az);
+    if (a.still > 0) a.still -= dt; else a.t += (dt * 0.95) / far;
+    const f = a.t % 2, k = f < 1 ? f : 2 - f, want = a.still > 0 ? Math.atan2(a.x - this.to.x, a.z - this.to.y) : Math.atan2(ax - bx, az - bz) + (f < 1 ? 0 : Math.PI);
+    a.x = ax + (bx - ax) * k; a.z = az + (bz - az) * k;
+    a.yaw += Math.atan2(Math.sin(want - a.yaw), Math.cos(want - a.yaw)) * (1 - Math.exp(-2 * dt));
+    put(60, a.x, a.z, a.yaw, 1.04, a.still > 0 ? 0 : Math.abs(Math.sin(time * 4)) * 0.05);
+    this.tracks.setMatrixAt(60, this.m.compose(new THREE.Vector3(ax, y + 0.16, az), new THREE.Quaternion().setFromAxisAngle(UP, Math.atan2(bx - ax, bz - az)), new THREE.Vector3(1, 1, Math.max(0.001, a.t < 1 ? k * far : far))));
+    this.mesh.instanceMatrix.needsUpdate = this.tracks.instanceMatrix.needsUpdate = true;
+  }
+  get out(): number { return this.souls.filter((s) => s.walked > 0).length; }
 }
 
 /** Crows around the towers. A bell sends them up; they come back. */
@@ -312,7 +253,7 @@ export class Crows {
           float cs = cos(w), sn = sin(w); p.xz = vec2(p.x * cs - p.z * sn, p.x * sn + p.z * cs);
           vE = c + p - cameraPosition; gl_Position = projectionMatrix * viewMatrix * vec4(c + p, 1.0);
         }`,
-      fragmentShader: /* glsl */ `varying vec3 vE; ${AIR} void main() { float d = length(vE); gl_FragColor = vec4(mix(vec3(0.02), air(vE / d), 1.0 - exp(-pow(d * uFog, 1.25))), 1.0); }`,
+      fragmentShader: /* glsl */ `varying vec3 vE; ${AIR} void main() { float d = length(vE); gl_FragColor = vec4(mix(vec3(0.02), air(vE / d), fogAt(d)), 1.0); }`,
     }), 46);
     this.mesh.frustumCulled = false;
   }

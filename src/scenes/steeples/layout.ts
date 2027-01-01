@@ -43,3 +43,14 @@ export const FLOOR = 7;
 export const PINNACLES = [[-0.8, 76], [0.8, 88], [-0.8, 100], [0.8, 111]] as const;
 
 export const START = { x: 0, y: 0, z: 1.2 };
+
+/** The court between the ridges, where snow lies and people come out to listen. Wings with steep roofs stand around it. */
+export const COURT = { x0: -52, x1: -9.4, z0: 2, z1: 45, y: -31 } as const;
+/** Roofs around the court: ridge height, eaves, half the width. */
+export const WINGS = [
+  { axis: 'x', at: -6, from: -62, to: -9, ridge: -5.5, eaves: -17, half: 8 },
+  { axis: 'z', at: -60, from: -14, to: 61, ridge: -6.5, eaves: -17, half: 8 },
+  { axis: 'x', at: 53, from: -68, to: -29, ridge: -7, eaves: -17, half: 8 },
+] as const;
+/** Doors onto the court. */
+export const DOORS = [[-36, 2.3], [-51.6, 15], [-51.6, 33], [-44, 44.7], [-9.9, 9], [-9.9, 33]] as const;

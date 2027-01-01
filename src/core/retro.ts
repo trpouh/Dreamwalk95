@@ -35,6 +35,8 @@ export interface PostFX {
   film?: number;
   /** Redraws the picture by hand: brush patches, ink along the edges, hatching (0 = off). */
   draw?: number;
+  /** An old print: hard blacks and whites, uneven development, scratches and dust (0 = off). */
+  photo?: number;
 }
 
 /** "TV effect" setting levels (off / low / medium / high) -> shader intensity. */
@@ -95,7 +97,7 @@ const blitFrag = /* glsl */ `
   uniform vec2 uRes;
   uniform vec2 uScreen;
   uniform float uDither;
-  uniform float uGrain, uFringe, uVignette, uTV, uTime, uBloom, uEdgeFringe, uCRT, uFilm, uDraw;
+  uniform float uGrain, uFringe, uVignette, uTV, uTime, uBloom, uEdgeFringe, uCRT, uFilm, uDraw, uPhoto;
   varying vec2 vUv;
 
   float bayer4(vec2 p) {
@@ -212,6 +214,22 @@ const blitFrag = /* glsl */ `
       float paper = hash(px) - 0.5;
       float live = hash(px + floor(uTime * 12.0) * 13.7) - 0.5;
       c += (paper * 0.7 + live * 0.5) * 0.09 * uGrain;
+    }
+    if (uPhoto > 0.0) {
+      vec2 p = vUv * vec2(uScreen.x / uScreen.y, 1.0); float frame = floor(uTime * 7.0);
+      // pushed: the middle greys part into black and white
+      vec3 s = clamp((c - 0.06) * 1.16, 0.0, 1.0); c = mix(c, mix(s, s * s * (3.0 - 2.0 * s), 0.5) * 0.90 + 0.065, uPhoto);
+      // developed by hand: bands and clouds of slightly more or less
+      c *= 1.0 + uPhoto * (0.07 * (soft(p * vec2(9.0, 1.5)) - 0.5) + 0.06 * (soft(p * 3.0 + 7.0) - 0.5));
+      float grit = grainAt(ivec2(gl_FragCoord.xy * 900.0 / uScreen.y / 1.6), uint(uTime * 12.0) + 77u) - 0.5; c += grit * 0.10 * uPhoto * (1.0 - 0.5 * c.g);
+      for (int i = 0; i < 4; i++) {
+        // two scratches that stay a while, two that flicker by
+        float t = i < 2 ? floor(uTime / 11.0) + 3.0 : frame, h = hash(vec2(float(i) * 7.3, t)), x = h * uScreen.x / uScreen.y, y0 = hash(vec2(t, float(i) + 2.0)), l = 0.03 + 0.2 * hash(vec2(float(i) + 4.0, t));
+        float line = smoothstep(0.0011, 0.0003, abs(p.x - x - 0.004 * soft(vec2(p.y * 9.0, h * 50.0)) - (p.y - y0) * 0.06 * (h - 0.5))) * step(y0, p.y) * step(p.y, y0 + l);
+        c += line * (i < 2 ? 0.28 : 0.22 * step(0.7, hash(vec2(frame, float(i))))) * uPhoto * (0.4 + 0.6 * soft(p * 60.0));
+        vec2 q = p - vec2(hash(vec2(frame, float(i) + 11.0)) * uScreen.x / uScreen.y, hash(vec2(float(i) + 17.0, frame)));
+        c += smoothstep(0.0022, 0.0008, length(q * vec2(1.0, 0.6 + h))) * 0.35 * uPhoto * step(0.75, hash(vec2(float(i), frame + 3.0)));
+      }
     }
     if (uFilm > 0.0) c += film() * uFilm * 0.085 * (1.0 - 0.45 * smoothstep(0.15, 0.7, c.g));
     if (uTV > 0.0) {
@@ -351,6 +369,7 @@ export class RetroRenderer {
         uCRT: { value: 0 },
         uFilm: { value: 0 },
         uDraw: { value: 0 },
+        uPhoto: { value: 0 },
         uScreen: { value: new THREE.Vector2(1, 1) },
       },
       depthTest: false,
@@ -412,6 +431,7 @@ export class RetroRenderer {
     u.uEdgeFringe.value = r ? this.post.edgeFringe ?? 0 : 0;
     u.uFilm.value = r ? this.post.film ?? 0 : 0;
     u.uDraw.value = r ? this.post.draw ?? 0 : 0;
+    u.uPhoto.value = r ? this.post.photo ?? 0 : 0;
     u.uCRT.value = r ? TV_LEVELS[this._tvLevel] ?? 0 : 0;
   }
 
