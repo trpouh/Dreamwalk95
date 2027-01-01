@@ -26,7 +26,7 @@ src/
                        UVs, lamps baked into vertex colours), water (mirror,
                        caustics, underwater fog), streaked sky, particles
                        sunmap.ts (shadows baked once), ground.ts (height grid), loft.ts
-                       (rounded bodies: horse, robes)
+                       (rounded bodies: robes), kit.ts (loads Blender models part by part)
     rooftop/           roof, stairwell, storeys, furniture, doors
     afterlife/         flooded arcades and lagoon
     lostwater/         temple lake
@@ -60,7 +60,7 @@ src/
                        plastic, sea), prints.ts (signs, the board), build.ts (the ship),
                        story.ts (who goes, who returns, and when)
     drowned/           The Drowned Ring: layout.ts (positions), works.ts (the rules), look.ts
-                       (light, materials, water, beams), plates.ts (machinery walls, photo textures), build.ts (ring, towers, lamps, reeds),
+                       (light, materials, water, beams), plates.ts (photo textures), build.ts (ring, towers, lamps, reeds),
                        boat.ts (boat and ferryman), birds.ts
     graveyard/         the original moonlit graveyard
     cloudkeys/         keycaps (instanced, floating-route generator), the glass
@@ -231,6 +231,16 @@ optional PS1 mode, grain and a vignette.
 - The mesh builder `Ink` is shared with Helium City, the shader is not.
 - **Sound:** the scene sends `bells` (0 to 5); each adds a voice to the organ.
 
+## Models from Blender
+
+- **Where:** `tools/shared/sculpt.py` is the kit (tubes, lathes, skins, clay, baked shade); `tools/amber` and
+  `tools/drowned` hold the models. All of it is code, in the game's own coordinates.
+- **Build:** `sh tools/amber/build.sh` or `sh tools/drowned/build.sh` (Blender 5.2, `npx`; under a minute each).
+  They write `public/models/<world>.glb`. Commit the result: the site's build does not run Blender.
+- **Loading:** `shared/kit.ts`. `kit.part('name')` returns a group that fills itself once the file is there; the
+  world hands `kit.ready` to `loading`. A material called `k5s1` in Blender becomes surface 5, seed 1 in the shader.
+- **Vertex colour:** paint in RGB, baked soft shade in A.
+
 ## Amber Hills
 
 - **One height grid** (`shared/ground.ts`) feeds the mesh, the hooves and, as a texture,
@@ -282,11 +292,13 @@ optional PS1 mode, grain and a vignette.
 
 - **The rules** are `Works` in `works.ts`, without imports, tested by `npm test`: what is wrong with each lamp, which
   eye it woke, and the birds that sleep on one eye (their lamp scares them off first).
+- **Drawn by hand:** `post.draw` turns on `drawn()` in `core/retro.ts`. It wobbles the picture a little, flattens it into
+  patches of paint (Kuwahara filter), inks the dark side of every edge, and hatches the shade.
 - **The view** is a long lens (20 degrees) from the side, widened on narrow screens. Holding a lamp pulls the camera
   back until the whole ring is in view.
 - **Like a matte painting:** photographed concrete, plaster and bark (CC0, `public/textures`) on simple shapes, under
-  one hard light from the left. Faces that miss it get only soft light. `plates()` draws the machinery on the walls once as a height
-  map and stores its hard light, soft light and paint. The opening view (`START`) follows a reference picture: a low
+  one hard light from the left. Faces that miss it get only soft light. The machinery on the walls is a
+  Blender picture, `drowned-panels.webp`: hard light in R, soft light in G, paint in B. The opening view (`START`) follows a reference picture: a low
   camera, and only one side of the ring in view. Keep it that way when you move things.
 - **All light is one function**, `light()` in `look.ts`: a pool that stays, a weaker one that goes with the boat,
   four beams, four eyes, the open gate, and daylight (`uDay`).

@@ -5,11 +5,12 @@ import { settings } from '../../core/settings';
 import { pipe } from '../../audio/instruments';
 import { grassStep, hoof, unfurl, whistle } from '../../audio/sfx';
 import { bell, mtof } from '../../audio/synth';
+import { Kit } from '../shared/kit';
 import { drift } from '../shared/particles';
 import { Foal, Horse } from './horse';
 import { buildLand } from './land';
 import { DOOR, STONES, TOWER, doorAt, ground } from './layout';
-import { SUN, U, mesh, paintSky, sunMap } from './look';
+import { SUN, U, material, mesh, paintSky, sunMap } from './look';
 import { Rider, type Pose } from './rider';
 import type { GameScene, SceneContext, SceneDef } from '../types';
 
@@ -29,9 +30,8 @@ export const amber: SceneDef = {
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.3, 9500);
-    const { land, casters, rest } = buildLand();
-    sunMap.bake(ctx.renderer, casters, SUN, new THREE.Vector3(0, 60, 0), 700);
-    const horse = new Horse(land), foal = new Foal(land), rider = new Rider();
+    const kit = new Kit('amber', material), { land, casters, rest } = buildLand(kit);
+    const horse = new Horse(kit, land), foal = new Foal(kit, land), rider = new Rider(kit);
     const motes = drift({ count: 500, size: 34, velocity: [-1.6, 0.12, -0.5], color: 0xfff0c0, px: 3.5, opacity: 0.5 });
     scene.add(paintSky(ctx.renderer), ...casters, ...rest, horse.look.group, foal.look.group, rider.group, motes.points);
 
@@ -131,6 +131,8 @@ export const amber: SceneDef = {
       hint: 'WASD RIDE  ·  SHIFT GALLOP  ·  SPACE JUMP  ·  E USE  ·  R WHISTLE',
       post: { grain: 0.25, fringe: 0, vignette: 0.3, tv: 0, bloom: 0.3 },
       music: 'amber',
+      // shadows are drawn once, when everything stands
+      loading: kit.ready.then(() => { sunMap.bake(ctx.renderer, casters, SUN, new THREE.Vector3(0, 60, 0), 700); scene.add(...casters); }),
       debug: {
         land, horse, foal, rider, STONES, TOWER, sung, door,
         get riding() { return riding; }, get gliding() { return gliding; }, get clear() { return clear; },

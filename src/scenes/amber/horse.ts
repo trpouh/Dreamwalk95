@@ -1,25 +1,11 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { input } from '../../core/input';
-import { loft, ring } from '../shared/loft';
+import type { Kit } from '../shared/kit';
 import type { Land } from './land';
-import { M, mesh } from './look';
 
 /** A horse: its body, its gaits, and how it is ridden or comes when called. Faces -z. */
 
 const CANTER = 9, GALLOP = 16.5;
-
-function limb(front: boolean, kind: number): { upper: THREE.BufferGeometry; lower: THREE.BufferGeometry } {
-  const b = front ? 0 : 0.03;
-  return {
-    upper: loft(front ? [ring(0, 0.14, 0, 0.11, 0.17), ring(0, -0.12, 0, 0.09, 0.13), ring(0, -0.38, 0, 0.062, 0.078), ring(0, -0.54, 0, 0.058, 0.066)]
-      : [ring(0, 0.16, 0, 0.13, 0.24), ring(0, -0.12, 0.02, 0.105, 0.19), ring(0, -0.36, 0.08, 0.068, 0.095), ring(0, -0.54, 0.12, 0.055, 0.07)], kind, 10),
-    lower: mergeGeometries([
-      loft([ring(0, 0.02, 0, 0.056, 0.064), ring(0, -0.1, 0, 0.042, 0.05), ring(0, -0.36, -b, 0.038, 0.044), ring(0, -0.44, -b - 0.01, 0.05, 0.056), ring(0, -0.52, -b - 0.04, 0.044, 0.05)], M.mane, 9),
-      loft([ring(0, -0.5, -b - 0.04, 0.05, 0.056), ring(0, -0.61, -b - 0.075, 0.07, 0.085)], M.hoof, 9),
-    ])!,
-  };
-}
 
 export class HorseBody {
   readonly group = new THREE.Group();
@@ -34,35 +20,26 @@ export class HorseBody {
   private stride = 0;
   private graze = 0;
 
-  constructor(kind: number, tack: boolean) {
-    const trunk = [loft([ring(0, 1.40, 0.92, 0.15, 0.2), ring(0, 1.37, 0.74, 0.27, 0.32), ring(0, 1.33, 0.45, 0.30, 0.34), ring(0, 1.27, 0.08, 0.31, 0.34), ring(0, 1.27, -0.3, 0.29, 0.35), ring(0, 1.32, -0.6, 0.25, 0.33), ring(0, 1.36, -0.82, 0.16, 0.22)], kind, 18)];
-    if (tack) trunk.push(
-      loft([ring(0, 1.62, 0.28, 0.2, 0.05), ring(0, 1.605, 0.02, 0.24, 0.06), ring(0, 1.65, -0.24, 0.17, 0.06)], M.leather, 12),
-      loft([ring(-0.315, 1.55, 0.02, 0.03, 0.22), ring(-0.33, 1.2, 0.02, 0.025, 0.17)], M.leather, 8), loft([ring(0.315, 1.55, 0.02, 0.03, 0.22), ring(0.33, 1.2, 0.02, 0.025, 0.17)], M.leather, 8),
-      // bags and a rolled blanket behind the saddle
-      loft([ring(-0.27, 1.71, 0.45, 0.10, 0.10), ring(0.27, 1.71, 0.45, 0.10, 0.10)], M.cloth, 10));
-    this.body.add(mesh(mergeGeometries(trunk)!));
+  /** Parts come from tools/amber/creatures.py. `coat`: 0 the horse you ride, 1 the foal. */
+  constructor(kit: Kit, coat: number, tack: boolean) {
+    const part = (name: string) => kit.part(name, coat);
+    this.body.add(part('horse'));
     // neck and mane turn at the withers, the head at the poll
-    const mane = loft([ring(0, 0.24, 0.12, 0.03, 0.07), ring(0, 0.46, 0.02, 0.045, 0.12), ring(0, 0.72, -0.2, 0.045, 0.12), ring(0, 0.93, -0.42, 0.04, 0.09), ring(0, 0.93, -0.55, 0.03, 0.05)], M.mane, 8);
-    this.neck.add(mesh(mergeGeometries([loft([ring(0, -0.06, 0.1, 0.2, 0.30), ring(0, 0.24, -0.1, 0.155, 0.225), ring(0, 0.54, -0.31, 0.115, 0.165), ring(0, 0.8, -0.52, 0.095, 0.13)], kind, 14), mane])!));
+    this.neck.add(part('neck'), this.head);
     this.neck.position.set(0, 1.42, -0.62);
-    const face = [loft([ring(0, 0.03, 0.10, 0.09, 0.11), ring(0, -0.02, -0.08, 0.115, 0.145), ring(0, -0.13, -0.27, 0.085, 0.105), ring(0, -0.25, -0.45, 0.066, 0.078), ring(0, -0.32, -0.55, 0.062, 0.066)], kind, 12), loft([ring(0, -0.315, -0.55, 0.064, 0.068), ring(0, -0.35, -0.61, 0.05, 0.05)], M.mane, 10)];
-    for (const s of [-1, 1]) face.push(loft([ring(s * 0.06, 0.10, 0.06, 0.035, 0.022), ring(s * 0.075, 0.2, 0.05, 0.03, 0.016), ring(s * 0.07, 0.28, 0.03, 0.008, 0.006)], kind, 7), loft([ring(s * 0.098, 0.0, -0.11, 0.016, 0.022), ring(s * 0.112, 0.0, -0.11, 0.012, 0.016)], M.hoof, 7));
-    if (tack) face.push(loft([ring(0, -0.215, -0.40, 0.079, 0.095), ring(0, -0.24, -0.435, 0.077, 0.092)], M.leather, 12), loft([ring(0, 0.0, 0.0, 0.119, 0.15), ring(0, -0.012, -0.03, 0.12, 0.151)], M.leather, 12));
-    this.head.add(mesh(mergeGeometries(face)!));
+    this.head.add(part('head'));
     this.head.position.set(0, 0.86, -0.6);
-    this.neck.add(this.head);
-    this.tail.add(mesh(loft([ring(0, 0.02, -0.02, 0.05), ring(0, -0.12, 0.12, 0.075), ring(0, -0.45, 0.2, 0.1, 0.085), ring(0, -0.8, 0.2, 0.07, 0.06), ring(0, -0.98, 0.17, 0.02)], M.mane, 9)));
+    if (tack) { this.body.add(part('tack')); this.head.add(part('bridle')); }
+    this.tail.add(part('tail'));
     this.tail.position.set(0, 1.5, 0.98);
     this.body.add(this.neck, this.tail);
     for (const front of [false, true]) {
-      const g = limb(front, kind);
       for (const s of [-1, 1]) {
-        const hip = new THREE.Group(), knee = new THREE.Group();
+        const hip = new THREE.Group(), knee = new THREE.Group(), end = front ? 'F' : 'B';
         hip.position.set(s * 0.16, 1.17, front ? -0.58 : 0.66);
         knee.position.set(0, -0.54, front ? 0 : 0.12);
-        hip.add(mesh(g.upper), knee);
-        knee.add(mesh(g.lower));
+        hip.add(part(`upper${end}`), knee);
+        knee.add(part(`lower${end}`));
         this.body.add(hip);
         // when in the stride each foot lands: walking, then galloping
         this.legs.push({ hip, knee, front, at: front ? [s < 0 ? 0.25 : 0.75, s < 0 ? 0.5 : 0.62] : [s < 0 ? 0 : 0.5, s < 0 ? 0 : 0.12] });
@@ -99,7 +76,7 @@ export class HorseBody {
 
 /** The horse you ride. */
 export class Horse {
-  readonly look = new HorseBody(M.horse, true);
+  readonly look: HorseBody;
   readonly pos = new THREE.Vector3();
   yaw = 0;
   speed = 0;
@@ -114,7 +91,7 @@ export class Horse {
   private lean = 0;
   private next = new THREE.Vector2();
 
-  constructor(private land: Land) {}
+  constructor(kit: Kit, private land: Land) { this.look = new HorseBody(kit, 0, true); }
 
   place(x: number, z: number, yaw: number): void {
     this.pos.set(x, this.land.groundHeight(x, z, 0), z);
@@ -201,14 +178,14 @@ export class Horse {
 
 /** The young one: grazes, looks up, and trots after you when you get too far ahead. */
 export class Foal {
-  readonly look = new HorseBody(M.foal, false);
+  readonly look: HorseBody;
   readonly pos = new THREE.Vector3();
   private yaw = 0;
   private speed = 0;
   private rest = 4;
   private follow = false;
   private next = new THREE.Vector2();
-  constructor(private land: Land) { this.look.group.scale.setScalar(0.72); }
+  constructor(kit: Kit, private land: Land) { this.look = new HorseBody(kit, 1, false); this.look.group.scale.setScalar(0.72); }
   place(x: number, z: number, yaw: number): void {
     this.pos.set(x, this.land.groundHeight(x, z, 0), z);
     this.yaw = yaw; this.speed = 0; this.rest = 4; this.follow = false;

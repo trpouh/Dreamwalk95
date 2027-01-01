@@ -8,9 +8,9 @@ import { Birds, Flock } from './birds';
 import { Boat } from './boat';
 import { buildLamp, buildRing, buildWorld, eyeAt } from './build';
 import { GLASS, LAMPS, LAMP_Y, RAFT, REACH, RING, ROOST, START, STUMPS } from './layout';
-import { K, TRAIL, U, beamMaterial, buildSky, prepare, mesh, water } from './look';
+import { TRAIL, U, beamMaterial, buildSky, material, mesh, water } from './look';
 import { Works } from './works';
-import { loft, ring as oval } from '../shared/loft';
+import { Kit } from '../shared/kit';
 import type { GameScene, SceneContext, SceneDef } from '../types';
 
 /**
@@ -35,16 +35,15 @@ export const drowned: SceneDef = {
     trailMap.minFilter = trailMap.magFilter = THREE.LinearFilter;
     U.tTrail.value = trailMap;
 
-    prepare();
-    const ring = buildRing(), lamps = LAMPS.map((_, i) => buildLamp(i)), boat = new Boat();
+    const kit = new Kit('drowned', material), ring = buildRing(kit), lamps = LAMPS.map((_, i) => buildLamp(kit, i)), boat = new Boat(kit);
     const sea = mesh(new THREE.PlaneGeometry(1100, 520).rotateX(-Math.PI / 2).translate(0, 0, 60), water);
-    const glass = mesh(loft([oval(0, 0.35, -0.05, 0.5, 0.5), oval(0, 0.35, 0.05, 0.5, 0.5)], K.lens, 24, 4));
+    const glass = kit.part('glass');
     const beams = LAMPS.map((_, i) => { const m = mesh(new THREE.PlaneGeometry(1, 1, 24, 1).translate(0.5, 0.5, 0), beamMaterial(i)); m.renderOrder = 5; return m; });
-    const rope = mesh(loft([oval(0, 0, 0, 0.03), oval(0, 0.5, 0, 0.03), oval(0, 1, 0, 0.03)], K.wood, 6));
+    const rope = kit.part('line');
     const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
     const guides = new Flock(13, 0, V(LAMPS[1].x, LAMP_Y + 1, -13), V(1.15, 0, 0.5), false, 5.35), sleepers = new Flock(15, 40, V(0, 0, 0), V(1.9, 0.35, 0.3));
-    const birds = new Birds([guides, sleepers, new Flock(17, 70, V(0, 21, -22), V(5, 3.4, 9), true), new Flock(9, 110, V(21.5, 25, -26), V(2, 2.6, 6), true)]);
-    scene.add(buildSky(), ring, ...buildWorld(), ...lamps.map((l) => l.group), sea, boat.group, glass, rope, birds.mesh, ...beams);
+    const birds = new Birds(kit, [guides, sleepers, new Flock(17, 70, V(0, 21, -22), V(5, 3.4, 9), true), new Flock(9, 110, V(21.5, 25, -26), V(2, 2.6, 6), true)]);
+    scene.add(buildSky(), ring, ...buildWorld(kit), ...lamps.map((l) => l.group), sea, boat.group, glass, rope, birds.mesh, ...beams);
 
     const works = new Works(LAMPS.map((l) => l.trouble), ROOST);
     const pos = V(0, 0, 0), vel = V(0, 0, 0), raft = V(0, 0, 0), eye = V(0, 0, 0), tmp = V(0, 0, 0), cam = { x: START.view, z: 0, zoom: 1 };
@@ -120,8 +119,9 @@ export const drowned: SceneDef = {
     return {
       scene, camera, player,
       get hint() { return holding >= 0 ? 'A D TURN THE LAMP  ·  E LET GO' : 'A D POLE  ·  W S FAR SIDE, NEAR SIDE  ·  SHIFT HARDER  ·  E USE'; },
-      post: { grain: 0, film: 1, fringe: 0, vignette: 0.12, tv: 0, bloom: 0.22 },
+      post: { grain: 0, film: 0.45, fringe: 0, vignette: 0.12, tv: 0, bloom: 0.10, draw: 1 },
       music: 'drowned',
+      loading: kit.ready,
       debug: { works, pos, vel, raft, theta, cam, place, anglesFrom, get holding() { return holding; }, get end() { return end; }, get day() { return day; }, get turn() { return turn; } },
       enter() {
         works.reset();
@@ -248,7 +248,7 @@ export const drowned: SceneDef = {
 
         /* ---- what you see ---- */
         sea.position.y = level;
-        glass.position.y = level + 0.04 * Math.sin(t);
+        glass.position.y = level + 0.33 + 0.04 * Math.sin(t);
         boat.cargo.visible = works.carrying;
         boat.group.position.set(pos.x, level + 0.05 * Math.sin(t * 0.8), pos.z);
         boat.group.rotation.set(0.018 * Math.sin(t * 0.9) + 0.03 * effort * Math.sin(q * Math.PI * 2), yaw, 0.012 * Math.sin(t * 0.63), 'YXZ');

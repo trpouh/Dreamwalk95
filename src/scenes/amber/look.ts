@@ -4,7 +4,7 @@ import { CELL, CLOUD, GROUND, HALF, N, TOWER } from './layout';
 
 /** Cel shading over painted colour: two tones of light, bands of gold in the grass, and a sky made of brush strokes. */
 
-export const M = { tower: 0, frame: 1, stone: 2, leaf: 3, bark: 4, horse: 5, mane: 6, cloth: 7, skin: 8, leather: 9, trouser: 10, hoof: 11, glow: 12, wing: 13, foal: 14 } as const;
+export const M = { tower: 0, frame: 1, stone: 2, leaf: 3, bark: 4, horse: 5, mane: 6, cloth: 7, skin: 8, leather: 9, trouser: 10, hoof: 11, glow: 12, wing: 13 } as const;
 
 export const SUN = new THREE.Vector3(0.78, 0.5, -0.22).normalize();
 export const sunMap = new SunMap();
@@ -76,15 +76,15 @@ export const COMMON = /* glsl */ `
   }
 `;
 
-/** Everything solid: the tower, stones, trees, horses and people. `aFace.z` is the kind. */
+/** Everything solid: the tower, stones, trees, horses and people. `aFace.z` is the kind; tools/amber uses the same numbers. */
 export const material = new THREE.ShaderMaterial({
   uniforms: U, side: THREE.DoubleSide,
   vertexShader: /* glsl */ `
-    attribute vec4 aFace;
+    attribute vec4 aFace, aCol;
     uniform float uTime, uSweep;
-    varying vec3 vW, vN, vP; varying vec2 vUv; flat varying vec2 vKind;
+    varying vec4 vCol; varying vec3 vW, vN, vP; varying vec2 vUv; flat varying vec2 vKind;
     void main() {
-      mat4 m = modelMatrix; vKind = aFace.zw;
+      mat4 m = modelMatrix; vKind = aFace.zw; vCol = aCol;
       #ifdef USE_INSTANCING
         m = m * instanceMatrix; vKind.y += float(gl_InstanceID) * 0.37;
       #endif
@@ -103,7 +103,7 @@ export const material = new THREE.ShaderMaterial({
       gl_Position = projectionMatrix * viewMatrix * w;
     }`,
   fragmentShader: /* glsl */ `
-    varying vec3 vW, vN, vP; varying vec2 vUv; flat varying vec2 vKind;
+    varying vec4 vCol; varying vec3 vW, vN, vP; varying vec2 vUv; flat varying vec2 vKind;
     uniform float uSung[5], uOpen;
     ${COMMON}
     void main() {
@@ -136,13 +136,15 @@ export const material = new THREE.ShaderMaterial({
         c = mix(c, vec3(0.82, 0.60, 0.18), step(0.55, hash(vec2(floor(seed), 3.0))) * 0.75);
         light = smoothstep(-0.05, 0.1, nl + (noise(vW.xz * 3.0 + vW.y * 2.0) - 0.5) * 0.7) * shade(vW, n);
       } else if (k == 4) c = vec3(0.34, 0.25, 0.19);
-      else if (k == 5 || k == 14) { c = k == 5 ? vec3(0.33, 0.205, 0.155) : vec3(0.27, 0.215, 0.21); c *= 0.94 + 0.12 * step(0.5, noise(vP.yz * 6.0)); add = vec3(0.20, 0.14, 0.11) * smoothstep(0.80, 0.86, dot(reflect(-v, n), uSun)) * light; }
+      else if (k == 5) { c = vKind.y < 0.5 ? vec3(0.33, 0.205, 0.155) : vec3(0.27, 0.215, 0.21); c *= 0.94 + 0.12 * step(0.5, noise(vP.yz * 6.0)); add = vec3(0.20, 0.14, 0.11) * smoothstep(0.80, 0.86, dot(reflect(-v, n), uSun)) * light; }
       else if (k == 6) c = vec3(0.105, 0.085, 0.09);
       else if (k == 7 || k == 13) { c = vec3(0.93, 0.91, 0.87); float fold = sin(vUv.x * 44.0 + noise(vec2(vUv.x * 6.0, vUv.y * 2.0)) * 5.0); light *= k == 7 ? smoothstep(-0.95, -0.55, fold + nl) : 1.0; c = mix(c, vec3(0.72, 0.52, 0.17), k == 7 ? step(vUv.y, 0.20) * step(0.14, vUv.y) : step(0.90, abs(vUv.x * 2.0 - 1.0))); }
       else if (k == 8) c = vec3(0.76, 0.54, 0.41);
       else if (k == 9) c = mix(vec3(0.42, 0.26, 0.15), vec3(0.55, 0.38, 0.20), step(0.5, fract(vUv.y * 6.0)));
       else if (k == 10) c = vec3(0.21, 0.24, 0.29);
       else if (k == 11) c = vec3(0.16, 0.14, 0.14);
+      // tint and soft shadow come from Blender; the shadow as one more flat tone
+      c *= vCol.rgb * mix(0.66, 1.0, smoothstep(0.10, 0.40, vCol.a));
       vec3 o = cel(c, light) + add + rim * light * c * 0.55;
       if (k == 12) {
         // lines that wake up: carvings (seed 0..4) and windows (5..9), the door (10)

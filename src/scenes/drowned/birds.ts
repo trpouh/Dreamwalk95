@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Kit } from '../shared/kit';
 import { U } from './look';
 
 /** White birds. Each group sits on a place, or is on its way to another one, or circles. */
@@ -41,20 +42,20 @@ export class Birds {
   private q = new THREE.Quaternion();
   private e = new THREE.Euler();
   private s = new THREE.Vector3(1, 1, 1).multiplyScalar(0.72);
-  constructor(readonly flocks: readonly Flock[]) {
-    const n = flocks.reduce((a, k) => a + k.birds.length, 0), g = new THREE.BufferGeometry();
-    // body, tail, two wings of two parts; x forward; the last number is how far out on the wing
-    const v: number[] = [], w: number[] = [], tri = (...a: [number, number, number, number][]) => a.forEach(([x, y, z, o]) => { v.push(x, y, z); w.push(o); });
-    tri([0.34, 0.02, 0, 0], [0, 0.07, 0, 0], [0, -0.06, 0, 0], [0, 0.07, 0, 0], [-0.34, 0, 0, 0], [0, -0.06, 0, 0], [-0.25, 0, 0, 0], [-0.44, 0.02, 0.08, 0], [-0.44, 0.02, -0.08, 0]);
-    for (const s of [-1, 1]) tri([0.13, 0.03, 0, 0], [0.10, 0.03, s * 0.34, 0.5], [-0.12, 0.03, 0, 0], [0.10, 0.03, s * 0.34, 0.5], [-0.14, 0.03, s * 0.30, 0.45], [-0.12, 0.03, 0, 0], [0.10, 0.03, s * 0.34, 0.5], [-0.12, 0.03, s * 0.74, 1], [-0.14, 0.03, s * 0.30, 0.45]);
-    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('aOut', new THREE.Float32BufferAttribute(w, 1));
-    this.flap = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2); g.setAttribute('aFlap', this.flap);
-    this.mesh = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({
+  constructor(kit: Kit, readonly flocks: readonly Flock[]) {
+    const n = flocks.reduce((a, k) => a + k.birds.length, 0);
+    this.flap = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2);
+    this.mesh = kit.many('bird', n, new THREE.ShaderMaterial({
       side: THREE.DoubleSide, uniforms: U,
-      vertexShader: 'attribute float aOut; attribute vec2 aFlap; varying float vL; void main() { vec3 p = position; float s = sin(aFlap.x - aOut * 0.9); p.y += aOut * 0.48 * s * aFlap.y; p.y = mix(p.y * 2.3 + 0.13, p.y, aFlap.y); p.z *= mix(0.16, 1.0 - 0.25 * abs(s), aFlap.y); vL = 0.74 + 0.26 * s * aOut; gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(p, 1.0); }',
+      vertexShader: 'attribute float aOut; attribute vec2 aFlap; varying float vL; void main() { vec3 p = position; float s = sin(aFlap.x - aOut * 0.9); p.y += aOut * 0.48 * s * aFlap.y; p.y = mix(p.y * 2.3 + 0.13, p.y, aFlap.y); p.z *= mix(0.16, 1.0 - 0.25 * abs(s), aFlap.y); vL = (0.74 + 0.26 * s * aOut) * (0.88 + 0.12 * normal.y); gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(p, 1.0); }',
       fragmentShader: 'varying float vL; uniform float uDay; void main() { gl_FragColor = vec4(vec3(0.90, 0.90, 0.85) * vL * (1.0 + 0.1 * uDay), 1.0); }',
-    }), n);
-    this.mesh.frustumCulled = false;
+    }), (g) => {
+      // how far out on the wing a point is: the tip flaps most
+      const p = g.getAttribute('position'), out = new Float32Array(p.count);
+      for (let i = 0; i < p.count; i++) out[i] = Math.max(0, Math.abs(p.getZ(i)) - 0.06) / 0.68;
+      g.setAttribute('aOut', new THREE.BufferAttribute(out, 1));
+      g.setAttribute('aFlap', this.flap);
+    });
   }
   update(dt: number, t: number): void {
     let i = 0;

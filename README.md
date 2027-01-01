@@ -78,9 +78,9 @@ size, the old-TV effect and the retro switch are separate for each world.
 TypeScript, [three.js](https://threejs.org) and the Web Audio API. Textures,
 buildings, music and sound effects are all generated in code when the game
 runs. There are three exceptions. The glass hand is an imported model (MIT licence,
-see [CREDITS.md](CREDITS.md)). Winter Station, Mushroom Hollow, and the clouds and
-the reader in the Reading Room are built ahead of time by our own
-[Blender](https://www.blender.org) scripts in `tools/`. The Drowned Ring uses three photographed surfaces from
+see [CREDITS.md](CREDITS.md)). Winter Station, Mushroom Hollow, the clouds and
+the reader in the Reading Room, and the models of Amber Hills and The Drowned Ring are
+built ahead of time by our own [Blender](https://www.blender.org) scripts in `tools/`. The Drowned Ring uses three photographed surfaces from
 [Poly Haven](https://polyhaven.com) (CC0).
 
 | Command | What it does |
