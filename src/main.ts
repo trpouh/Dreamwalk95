@@ -102,7 +102,8 @@ function showUI(node: Node | null): void {
   ui.replaceChildren(...(node ? [node] : []));
   ui.classList.toggle('hidden', !node);
   // move focus into the window for keyboard users
-  (node as HTMLElement | null)?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+  const el = node as HTMLElement | null;
+  (el?.querySelector<HTMLElement>('[data-focus]') ?? el?.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
 }
 
 function hint(text: string, seconds = 0): void {

@@ -15,9 +15,13 @@ export const U = {
   uPanel: { value: PANELS.map(() => 1) },
   /** Colour the television throws into the room. */
   uTv: { value: new THREE.Vector3(0.4, 0.5, 0.7) },
-  /** 0 late film, 1 the chart of the crossing, 2 no signal. */
+  /** 0 late film, 1 the chart of the crossing, 2 no signal, 3 off. */
   uChannel: { value: 0 },
   uVend: { value: 1 },
+  /** How clearly the windows show the room. */
+  uGlass: { value: 0 },
+  /** The lamps along the deck. */
+  uBulk: { value: 1 },
   /** The seats seen from above: what stands between the floor and the ceiling. */
   tTop: { value: null as THREE.Texture | null },
   tPrint: { value: null as THREE.Texture | null },
@@ -37,7 +41,7 @@ export const TOP = { w: 8, z0: -15, z1: 16 };
 
 const f = (v: number) => v.toFixed(3);
 const COMMON = /* glsl */ `
-  uniform float uTime, uPanel[10], uChannel, uVend, uFlip; uniform vec3 uTv; uniform vec2 uLean, uScreen; uniform sampler2D tTop, tPrint, tLive;
+  uniform float uTime, uPanel[10], uChannel, uVend, uFlip, uBulk; uniform vec3 uTv; uniform vec2 uLean, uScreen; uniform sampler2D tTop, tPrint, tLive;
   ${NOISE}
   ${REAL}
   vec3 film(vec3 c) { c *= 0.95; c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
@@ -116,7 +120,7 @@ export const material = new THREE.ShaderMaterial({
         c = mix(c, vec3(0.80), smoothstep(0.006, 0.003, d) * step(0.45, fract(u * 24.0)));
         c = mix(c, vec3(1.0, 0.35, 0.15), smoothstep(0.022, 0.017, length((p - s - ab * 0.5) * vec2(1.78, 1.0))) * step(0.35, fract(t * 0.6)));
         c = mix(c, vec3(0.02, 0.05, 0.10), step(p.y, 0.13));
-      } else c = vec3(hash(floor(p * vec2(240.0, 135.0)) + floor(t * 30.0) * 7.0)) * 0.42;
+      } else c = vec3(hash(floor(p * vec2(240.0, 135.0)) + floor(t * 30.0) * 7.0)) * 0.42 * step(uChannel, 2.5);
       float line = 0.88 + 0.12 * sin(p.y * 800.0);
       return c * line * 1.5;
     }
@@ -169,7 +173,7 @@ export const material = new THREE.ShaderMaterial({
       } else if (k == 7) {
         int w = int(id + 0.5); alb = w == 0 ? vec3(0.055, 0.075, 0.055) : w == 1 ? vec3(0.20, 0.075, 0.075) : w == 2 ? vec3(0.030, 0.032, 0.040) : w == 3 ? vec3(0.075, 0.095, 0.14) : w == 4 ? vec3(0.14, 0.14, 0.15) : w == 5 ? vec3(0.045, 0.055, 0.085) : vec3(0.30, 0.27, 0.23);
         alb *= 0.75 + 0.5 * n3(vP * 70.0); rough = 0.92; bump = (vec3(n3(vP * 28.0), n3(vP * 28.0 + 4.0), n3(vP * 28.0 + 8.0)) - 0.5) * 0.35;
-      } else if (k == 8) { alb = vec3(0.42, 0.27, 0.20) * (0.9 + 0.2 * fine); rough = 0.55; }
+      } else if (k == 8) { alb = vec3(0.42, 0.27, 0.20) * (0.9 + 0.2 * fine) * (id > 0.5 ? 0.22 : 1.0); rough = 0.55; }
       else if (k == 9) { alb = vec3(0.022); rough = 0.6; }
       else if (k == 10) { int i = int(id + 0.5); vec2 q = abs(vUv - 0.5); glow = TUBE * (0.35 + 1.9 * uPanel[i]) * (0.82 + 0.18 * smoothstep(0.10, 0.02, abs(q.y - 0.22))) * step(q.x, 0.492) * uPanel[i] + 0.05; alb = vec3(0.6); }
       else if (k == 11) { vec4 t = texture(tPrint, vUv); alb = t.rgb * t.rgb; rough = 0.35; if (id > 0.5) glow = t.rgb * t.rgb * id; }
@@ -177,7 +181,7 @@ export const material = new THREE.ShaderMaterial({
       else if (k == 12) { glow = tv(vUv); alb = vec3(0.01); rough = 0.12; }
       else if (k == 13) { vec4 t = texture(tPrint, vUv); glow = t.rgb * t.rgb * 1.15 * uVend; alb = t.rgb * 0.2; rough = 0.10; }
       else if (k == 14) { alb = mix(vec3(0.30, 0.33, 0.35), vec3(0.36, 0.39, 0.41), step(0.5, fract(vW.y * 11.0))) ; metal = 0.6; rough = 0.45; if (abs(n.y) < 0.5) bump.y = cos(vW.y * 69.0) * 0.35; }
-      else if (k == 15) glow = vec3(3.4, 2.5, 1.5);
+      else if (k == 15) glow = vec3(3.4, 2.5, 1.5) * (0.02 + 0.98 * uBulk);
       else if (k == 18) glow = vec3(2.6, 0.55, 0.10) * (0.55 + 0.45 * smoothstep(0.2, 0.9, sin(uTime * 0.8)));
       n = normalize(n + bump); f0 = mix(f0, alb, metal); vec3 dif = alb * (1.0 - metal), o = glow;
       vec3 R = reflect(-v, n); float fres = pow(1.0 - max(dot(n, v), 0.0), 5.0);
@@ -201,7 +205,7 @@ export const material = new THREE.ShaderMaterial({
             // bulkhead lamps: old sodium, caged
             vec3 c = vec3(i < 3 ? -7.32 : 7.32, 2.15, i % 3 == 0 ? -8.0 : i % 3 == 1 ? 3.0 : 13.0), l = c - vW; float r2 = dot(l, l); if (r2 > 260.0) continue;
             l /= sqrt(r2); float beam = smoothstep(-0.5, 0.25, dot(-l, normalize(vec3(i < 3 ? -1.0 : 1.0, -0.9, 0.0)))); float graze = abs(vW.x) < 7.2 ? 0.22 : 0.0; if (graze > 0.0) beam = 0.55 / (1.0 + r2 * 0.15);
-            o += (dif * max(dot(n, l) + graze, 0.0) + ggx(n, v, l, f0, max(rough, 0.12)) * 0.5) * vec3(1.0, 0.62, 0.28) * 2.9 * beam / (r2 + 0.12);
+            o += (dif * max(dot(n, l) + graze, 0.0) + ggx(n, v, l, f0, max(rough, 0.12)) * 0.5) * vec3(1.0, 0.62, 0.28) * 2.9 * uBulk * beam / (r2 + 0.12);
           }
           // the lamp over the after deck
           { vec3 l = vec3(0.0, 4.3, 15.5) - vW; float r2 = dot(l, l); l /= sqrt(r2); if (vW.z > 15.0) o += (dif * max(dot(n, l), 0.0) + ggx(n, v, l, f0, max(rough, 0.12)) * 0.5) * vec3(1.0, 0.66, 0.34) * 7.0 / (r2 + 0.3); }
@@ -218,14 +222,14 @@ export const material = new THREE.ShaderMaterial({
 export const glass = new THREE.ShaderMaterial({
   uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   vertexShader: 'varying vec3 vW; void main() { vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }',
-  fragmentShader: /* glsl */ `varying vec3 vW; uniform sampler2D tMirrorL, tMirrorR; uniform vec2 uScreen; uniform float uMirror, uTime; ${NOISE}
+  fragmentShader: /* glsl */ `varying vec3 vW; uniform sampler2D tMirrorL, tMirrorR; uniform vec2 uScreen; uniform float uMirror, uTime, uGlass; ${NOISE}
     void main() {
-      vec3 v = normalize(cameraPosition - vW); float f = 0.11 + 0.75 * pow(1.0 - abs(v.x), 4.0); vec2 uv = gl_FragCoord.xy / uScreen;
+      vec3 v = normalize(cameraPosition - vW); float f = 0.11 + 0.26 * uGlass + 0.75 * pow(1.0 - abs(v.x), 4.0); vec2 uv = gl_FragCoord.xy / uScreen;
       float smear = fbm(vW.zy * vec2(3.0, 5.0)), drop = 0.0;
       // rain and salt on the outside
-      vec2 g = vW.zy * vec2(26.0, 17.0); vec2 id = floor(g); float r = 0.10 + 0.25 * hash(id); drop = step(0.62, hash(id + 5.0)) * smoothstep(r, r * 0.6, length(fract(g) - 0.5));
+      vec2 g = vW.zy * vec2(26.0, 17.0); vec2 id = floor(g); float r = 0.10 + 0.25 * hash(id); drop = (1.0 - 0.6 * uGlass) * step(0.62, hash(id + 5.0)) * smoothstep(r, r * 0.6, length(fract(g) - 0.5));
       vec3 c = vec3(0.0);
-      if (abs(cameraPosition.x) < 7.0 && uMirror > 0.5) c = (vW.x < 0.0 ? texture(tMirrorL, uv + drop * 0.01).rgb : texture(tMirrorR, uv + drop * 0.01).rgb) * f * 1.9;
+      if (abs(cameraPosition.x) < 7.0 && uMirror > 0.5) c = (vW.x < 0.0 ? texture(tMirrorL, uv + drop * mix(0.01, 0.0015, uGlass)).rgb : texture(tMirrorR, uv + drop * mix(0.01, 0.0015, uGlass)).rgb) * f * 1.9;
       c += vec3(0.030, 0.034, 0.034) * smear + drop * 0.035; gl_FragColor = vec4(c, 0.10 + 0.5 * f * 0.3 + drop * 0.12);
     }`,
 });

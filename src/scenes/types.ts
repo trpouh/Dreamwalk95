@@ -42,7 +42,7 @@ export interface GameScene {
 export interface SceneDef {
   id: string;
   name: string;
-  /** One-line mood description (tooltip in the menu). */
+  /** One-line mood description (shown in the menu). */
   mood: string;
   /** This scene's default effect settings; the player can change them per scene. */
   effects?: Partial<SceneEffects>;

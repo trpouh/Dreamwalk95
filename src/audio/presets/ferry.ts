@@ -1,14 +1,15 @@
 import type { AudioEngine, Channel } from '../engine';
 import { PieceBase } from './common';
 import { Nature } from '../nature';
-import { fmNote, loopSource, mtof, swell } from '../synth';
+import { fmNote, loopSource, mtof, noiseBurst, swell } from '../synth';
 import { pick, rand } from '../theory';
 
 /**
  * Night Ferry. The engine is the ground everything stands on: a low drone with
  * two shafts slightly out of step. Over it the hum of the machines, a television
- * talking to itself, and now and then a few notes of electric piano. The fewer
- * people are left, the longer the gaps, until only the ship is playing.
+ * talking to itself, people coughing in their sleep, and now and then a few notes
+ * of electric piano. The fewer people are left, the longer the gaps, until only
+ * the ship is playing. When they come back, so does the music.
  */
 const TITLES = ['04:07', 'Night Crossing', 'Forty-Five Minutes', 'Row Nine', 'Cafeteria Opens at Six', 'Half-Way Out', 'Something Hot', 'The Other Island'];
 const CHORDS: readonly (readonly number[])[] = [[41, 57, 60, 64, 67], [38, 57, 60, 65, 69], [46, 58, 62, 65, 69], [43, 58, 62, 65, 67], [41, 55, 60, 64, 69], [36, 55, 58, 64, 67]];
@@ -25,7 +26,7 @@ class FerryPiece extends PieceBase {
   private tubes: GainNode;
   private keys: GainNode;
   private nature: Nature;
-  private gone = 0;
+  private few = 0;
   private at = 0;
 
   constructor(engine: AudioEngine, ch: Channel) {
@@ -74,15 +75,17 @@ class FerryPiece extends PieceBase {
     this.later(3, () => this.play());
     this.later(1, () => this.talk());
     this.later(rand(20, 40), () => this.creak());
+    this.later(rand(6, 12), () => this.stir());
   }
   trigger(event: string, d: Record<string, number> = {}): void {
     if (event !== 'ferry') return;
     const t = this.ctx.currentTime, to = (p: AudioParam, v: number, s = 0.35) => p.setTargetAtTime(v, t, s);
-    this.gone = d.gone;
+    this.few = d.few;
+    const on = 1 - d.dark;
     to(this.outdoors.gain, d.out);
     to(this.engineTone.frequency, 260 - 120 * d.out);
-    to(this.engineGain.gain, 0.5 - 0.12 * d.out);
-    to(this.tubes.gain, 0.4 * (1 - d.out));
+    to(this.engineGain.gain, (0.5 - 0.12 * d.out) * (0.12 + 0.88 * on), d.dark ? 0.08 : 0.6);
+    to(this.tubes.gain, 0.4 * (1 - d.out) * on, 0.1);
     to(this.vend.gain, d.vend * (1 - d.out * 0.8), d.vend < 0.01 ? 0.03 : 0.3);
     to(this.tv.gain, d.tv * (1 - d.out * 0.9));
     to(this.film.gain, d.channel === 0 ? 1 : 0, 0.1);
@@ -90,13 +93,13 @@ class FerryPiece extends PieceBase {
   }
   /** A few notes, and then nobody. */
   private play(): void {
-    const { ctx } = this, c = CHORDS[this.at++ % CHORDS.length], t = ctx.currentTime + 0.1, thin = this.gone / 5;
-    if (this.gone < 5) {
+    const { ctx } = this, c = CHORDS[this.at++ % CHORDS.length], t = ctx.currentTime + 0.1, thin = this.few;
+    if (thin < 1) {
       swell(ctx, this.keys, t, 13, c[0], 0.05 * (1 - thin * 0.6), { attack: 4, release: 6, from: 120, to: 420 });
       c.slice(1).filter(() => Math.random() > thin * 0.7).forEach((n, i) => fmNote(ctx, this.keys, t + i * rand(0.28, 0.55), mtof(n), 0.05, { ratio: 1, index: 1.3, sustainIndex: 0.1, decay: 5 }));
       if (Math.random() > 0.35 + thin * 0.5) fmNote(ctx, this.keys, t + rand(3.5, 5.5), mtof(pick(c.slice(2)) + 12), 0.032, { ratio: 1, index: 0.9, sustainIndex: 0.1, decay: 4.5 });
       if (this.at % 7 === 0) this.engine.onNowPlaying(pick(TITLES));
-      this.later(rand(9, 12) + this.gone * 4, () => this.play());
+      this.later(rand(9, 12) + thin * 20, () => this.play());
     } else {
       // one note, very low, that might be the ship
       swell(ctx, this.keys, t, 16, 29, 0.05, { attack: 7, release: 8, from: 70, to: 190 });
@@ -120,6 +123,19 @@ class FerryPiece extends PieceBase {
     o.start(t0); o.stop(t + 0.3);
     o.onended = () => { o.disconnect(); f1.disconnect(); g.disconnect(); };
     this.later(t - t0 + rand(0.4, 3.2), () => this.talk());
+  }
+  /** Somebody coughs, or turns a page. */
+  private stir(): void {
+    const { ctx } = this, t = ctx.currentTime + 0.05, white = this.engine.white;
+    if (Math.random() > this.few * 0.9 && this.few < 1) {
+      const out = ctx.createStereoPanner(), far = rand(0.35, 1);
+      out.pan.value = rand(-0.8, 0.8);
+      out.connect(this.tubes); // not heard out on deck
+      if (Math.random() < 0.5) for (let i = 0, n = 1 + Math.floor(rand(1, 3)); i < n; i++) { const at = t + i * rand(0.28, 0.4), f = rand(520, 820); noiseBurst(ctx, out, white, at, 0.16, 0.5 * far, 'bandpass', f, f * 0.6, 2.2); noiseBurst(ctx, out, white, at, 0.10, 0.35 * far, 'lowpass', 300, 110, 1); }
+      else for (const [q, l] of [[0, 0.16], [0.16, 0.3]]) noiseBurst(ctx, out, white, t + q, l, 0.16 * far, 'bandpass', rand(2600, 3600), rand(4200, 5600), 0.9);
+      window.setTimeout(() => out.disconnect(), 3000);
+    }
+    this.later(rand(7, 16), () => this.stir());
   }
   /** Steel under load. */
   private creak(): void {

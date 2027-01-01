@@ -4,6 +4,7 @@ import * as THREE from 'three';
 export const SHEET = {
   drinks: [0, 0, 700, 1360], snacks: [720, 0, 700, 1360], exit: [1440, 0, 600, 200], safety: [1440, 220, 600, 800], times: [1440, 1040, 600, 800],
   muster: [0, 1380, 420, 420], smoke: [440, 1380, 300, 300], cafe: [760, 1380, 660, 220], name: [0, 1820, 1400, 200], phone: [760, 1620, 120, 200], ring: [900, 1620, 200, 180],
+  rows: [1430, 1860, 616, 56],
 } as const;
 export type Print = keyof typeof SHEET;
 
@@ -71,6 +72,7 @@ export function printSheet(): THREE.CanvasTexture {
   at('cafe', (w, h) => { fill('#243b45', 0, 0, w, h); text('CAFETERIA', 40, 110, 88, '#efe6cf', 800); text('opens 06:00', 44, 180, 46, '#cfc6b0', 500); });
   at('name', (w, h) => { fill('#c9ccca', 0, 0, w, h); text('M/S HALCYON', w / 2, 150, 150, '#1a2a3a', 800, 'center'); });
   at('phone', (w, h) => { fill('#0a1622', 0, 0, w, h); fill('#2f9e5b', 40, 130, 40, 40); text('41:07', w / 2, 90, 34, '#dfe9ef', 500, 'center'); });
+  at('rows', (w, h) => { fill('#e9e9e4', 0, 0, w, h); for (let i = 0; i < 11; i++) text(String(i + 1), 28 + i * 56, 45, 44, '#1b252b', 800, 'center'); });
   at('ring', (w, h) => fill('#c84a1a', 0, 0, w, h));
   const t = new THREE.CanvasTexture(c);
   t.anisotropy = 8;

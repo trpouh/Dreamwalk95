@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BoxWorld, type Solid } from '../../core/boxWorld';
 import { Ink } from '../helium/ink';
 import { drape, loft, ring } from '../shared/loft';
-import { BLOCKS, CABIN, DECK, DOOR, PANELS, SEA, SEAT, SOULS, TV, VENDING, WALL, WINDOWS, type Pose, type Soul } from './layout';
+import { BLOCKS, CABIN, DECK, DOOR, FIGURE, PANELS, SEA, SEAT, SOULS, TV, VENDING, WALL, WINDOWS, type Pose, type Soul } from './layout';
 import { M, TOP, U, glass, mesh } from './look';
 import { SHEET, type Print } from './prints';
 
@@ -105,6 +105,12 @@ export function build(): Ship {
     for (const x of [b.x + 0.55, x1 - 0.55]) { low.box(x - 0.025, 0.03, z - 0.03, x + 0.025, 0.34, z + 0.03, M.metal); low.box(x - 0.035, 0, z - 0.22, x + 0.035, 0.035, z + 0.22, M.metal); }
     world.add(Math.abs(b.x) > 6 ? -w : b.x, 0, z - 0.17, x1 > 6 ? w : x1, 1.0, z + 0.28);
   }
+  // the number of the row, on a little plate at the aisle
+  for (const b of BLOCKS) for (const e of b.x < -6 ? [1] : b.x > 3 ? [-1] : [-1, 1]) for (let r = 0; r < SEAT.rows; r++) {
+    const x = (e > 0 ? b.x + b.n * SEAT.pitch : b.x) + e * 0.012, p = faceX(x, 0.66, SEAT.first + r * SEAT.row + 0.24, 0.13, 0.13, e, M.print, 0, 'rows'), uv = p.getAttribute('uv') as THREE.BufferAttribute, [sx, , sw] = SHEET.rows;
+    for (let i = 0; i < 4; i++) uv.setX(i, (sx + (r + (i === 1 || i === 2 ? 1 : 0)) * (sw / 11)) / 2048);
+    pics.push(p); low.box(x - e * 0.012 - 0.006, 0.59, SEAT.first + r * SEAT.row + 0.17, x - e * 0.012 + 0.006, 0.73, SEAT.first + r * SEAT.row + 0.31, M.metal);
+  }
   const g = chair(), seats = new THREE.InstancedMesh(g, mesh(g).material, spots.length);
   spots.forEach((m, i) => seats.setMatrixAt(i, m));
   seats.frustumCulled = false;
@@ -188,9 +194,9 @@ export function build(): Ship {
   return { world, doors, furniture, still: [mesh(k.geometry()), mesh(out.geometry()), mesh(mergeGeometries(tubes)!), mesh(mergeGeometries(pics)!)], panes: mesh(panes.geometry(), glass) };
 }
 
-/** A passenger. Faces -z, origin between the feet (or under the seat). */
-function body(pose: Pose, coat: number): THREE.BufferGeometry {
-  const C = M.cloth, sit = pose === 'sit' || pose === 'sleep', parts: THREE.BufferGeometry[] = [];
+/** A passenger: body, head, and the point the head turns on. Faces -z, origin between the feet (or under the seat). */
+function body(pose: Pose, coat: number): { body: THREE.BufferGeometry; head: THREE.BufferGeometry; neck: V } {
+  const C = M.cloth, skull: THREE.BufferGeometry[] = [], sit = pose === 'sit' || pose === 'sleep', parts: THREE.BufferGeometry[] = [];
   const hip = sit ? 0.50 : 0.92, lean = pose === 'rail' ? -0.30 : sit ? 0.03 : 0, tilt = pose === 'sleep' ? 0.10 : 0, nod = pose === 'sleep' ? -0.05 : pose === 'sit' ? -0.055 : -0.02;
   const up = (t: number): V => [tilt * t * t * 0.6, hip + t * (pose === 'rail' ? 0.44 : 0.50), (sit ? 0.06 : 0) + lean * t + (sit ? 0.07 * t : 0)];
   const R = (t: number, a: number, b: number, dz = 0) => { const [x, y, z] = up(t); return ring(x, y, z + dz, a, b); };
@@ -199,10 +205,13 @@ function body(pose: Pose, coat: number): THREE.BufferGeometry {
   const cloth = parts[0].getAttribute('aFace') as THREE.BufferAttribute; for (let i = 0; i < cloth.count; i++) cloth.setW(i, coat);
   const [hx, hy0, hz] = up(1.0), hy = hy0 - 0.055, H = (dx: number, dy: number, dz: number, a: number, b: number) => ring(hx + dx + tilt * dy * 2.2, hy + dy, hz + dz + nod * dy * 4, a, b);
   // head, then a wool hat pulled low
-  parts.push(loft([H(0, 0.05, -0.005, 0.052, 0.055), H(0, 0.13, -0.012, 0.055, 0.066), H(0, 0.17, -0.018, 0.067, 0.084), H(0, 0.23, -0.012, 0.076, 0.096), H(0, 0.29, -0.004, 0.077, 0.098)], M.skin, 20));
-  parts.push(loft([H(0, 0.205, -0.106, 0.010, 0.010), H(0, 0.235, -0.108, 0.008, 0.012), H(0, 0.265, -0.098, 0.006, 0.008)], M.skin, 8));
-  parts.push(drape([H(0, 0.255, 0.004, 0.086, 0.106), H(0, 0.285, 0.004, 0.090, 0.110), H(0, 0.33, 0.006, 0.084, 0.100), H(0, 0.365, 0.01, 0.055, 0.066), H(0, 0.378, 0.012, 0.008, 0.01)], 0.05, 18, 3, C));
-  const hat = parts[parts.length - 1].getAttribute('aFace') as THREE.BufferAttribute; for (let i = 0; i < hat.count; i++) hat.setW(i, (coat + 2) % 5);
+  skull.push(loft([H(0, 0.05, -0.005, 0.052, 0.055), H(0, 0.13, -0.012, 0.055, 0.066), H(0, 0.17, -0.018, 0.067, 0.084), H(0, 0.23, -0.012, 0.076, 0.096), H(0, 0.29, -0.004, 0.077, 0.098)], M.skin, 20));
+  skull.push(loft([H(0, 0.205, -0.106, 0.010, 0.010), H(0, 0.235, -0.108, 0.008, 0.012), H(0, 0.265, -0.098, 0.006, 0.008)], M.skin, 8));
+  // closed eyes, or nearly, and a mouth
+  for (const s of [-1, 1]) skull.push(loft([H(s * 0.018, 0.246, -0.0935, 0.004, 0.003), H(s * 0.030, 0.243, -0.0915, 0.004, 0.004), H(s * 0.043, 0.245, -0.083, 0.004, 0.003)], M.skin, 8, 1));
+  skull.push(loft([H(-0.021, 0.180, -0.094, 0.003, 0.003), H(0, 0.182, -0.100, 0.003, 0.003), H(0.021, 0.180, -0.094, 0.003, 0.003)], M.skin, 8, 1));
+  skull.push(drape([H(0, 0.255, 0.004, 0.086, 0.106), H(0, 0.285, 0.004, 0.090, 0.110), H(0, 0.33, 0.006, 0.084, 0.100), H(0, 0.365, 0.01, 0.055, 0.066), H(0, 0.378, 0.012, 0.008, 0.01)], 0.05, 18, 3, C));
+  const hat = skull[skull.length - 1].getAttribute('aFace') as THREE.BufferAttribute; for (let i = 0; i < hat.count; i++) hat.setW(i, (coat + 2) % 5);
   for (const s of [-1, 1]) {
     const x = s * 0.095, foot = (fy: number, fz: number) => parts.push(loft([ring(x, fy + 0.045, fz + 0.09, 0.040, 0.042), ring(x, fy + 0.05, fz, 0.047, 0.046), ring(x, fy + 0.036, fz - 0.14, 0.043, 0.030)], M.rubber, 12));
     if (sit) { parts.push(loft([ring(x, hip - 0.0, 0.05, 0.088, 0.088), ring(x * 1.15, hip + 0.02, -0.18, 0.080, 0.078), ring(x * 1.25, hip + 0.01, -0.36, 0.064, 0.064), ring(x * 1.25, hip - 0.08, -0.40, 0.058, 0.060), ring(x * 1.2, 0.24, -0.38, 0.052, 0.056), ring(x * 1.15, 0.07, -0.37, 0.056, 0.062)], C, 16, 5)); foot(0, -0.40); }
@@ -214,13 +223,18 @@ function body(pose: Pose, coat: number): THREE.BufferGeometry {
     parts.push(loft([ring(...a, 0.066, 0.068), ring(...mix(a, elbow, 0.5), 0.060, 0.062), ring(...elbow, 0.055, 0.057), ring(...mix(elbow, hand, 0.5), 0.050, 0.052), ring(...mix(elbow, hand, 0.86), 0.044, 0.046)], C, 14, coat));
     parts.push(loft([ring(...mix(elbow, hand, 0.84), 0.028, 0.030), ring(...hand, 0.036, 0.026), ring(...mix(elbow, hand, 1.22), 0.018, 0.014)], M.skin, 10));
   }
-  return mergeGeometries(parts.map((p) => { for (const n of Object.keys(p.attributes)) if (!['position', 'normal', 'uv', 'aFace'].includes(n)) p.deleteAttribute(n); return p; }))!;
+  const join = (l: THREE.BufferGeometry[]) => mergeGeometries(l.map((p) => { for (const n of Object.keys(p.attributes)) if (!['position', 'normal', 'uv', 'aFace'].includes(n)) p.deleteAttribute(n); return p; }))!;
+  const neck = up(1.05);
+  return { body: join(parts), head: join(skull).translate(-neck[0], -neck[1], -neck[2]), neck };
 }
-export function person(s: Soul): THREE.Mesh {
-  const m = mesh(body(s.pose, s.coat));
+export interface Person { body: THREE.Mesh; head: THREE.Mesh }
+export function person(s: Pick<Soul, 'x' | 'z' | 'yaw' | 'pose' | 'coat'>): Person {
+  const g = body(s.pose, s.coat), m = mesh(g.body), head = mesh(g.head);
+  head.position.set(...g.neck);
+  m.add(head);
   m.position.set(s.x, 0, s.z);
   m.rotation.y = s.yaw;
-  return m;
+  return { body: m, head };
 }
 
 /** What each of them leaves behind. */
@@ -229,15 +243,18 @@ export function leftover(s: Soul): THREE.Mesh {
   if (s.left === 'jacket') g = mergeGeometries([drape([ring(0.02, 0.43, 0.02, 0.21, 0.17), ring(0, 0.50, 0.05, 0.17, 0.13), ring(-0.02, 0.62, 0.17, 0.17, 0.06), ring(-0.01, 0.78, 0.235, 0.19, 0.045), ring(0, 0.86, 0.27, 0.15, 0.035), ring(0, 0.87, 0.29, 0.02, 0.01)], 0.5, 5, 3, M.cloth), loft([ring(0.17, 0.76, 0.2, 0.05, 0.04), ring(0.23, 0.55, 0.02, 0.05, 0.035), ring(0.24, 0.36, -0.12, 0.045, 0.03), ring(0.235, 0.22, -0.13, 0.04, 0.03)], M.cloth, 12, 0)])!;
   else if (s.left === 'cup') { const k = new Ink(); k.turn(0.14, 0.445, 0, [[0.028, 0, M.ceiling], [0.040, 0.105, M.ceiling], [0.037, 0.106, M.rubber], [0, 0.095, 0]], 0, 20); g = k.geometry(); }
   else if (s.left === 'phone') { const k = new Ink(); k.box(-0.038, 0.440, -0.13, 0.038, 0.449, 0.03, M.rubber); g = mergeGeometries([k.geometry(), card([-0.034, 0.4505, 0.025], [0.034, 0.4505, 0.025], [0.034, 0.4505, -0.125], [-0.034, 0.4505, -0.125], M.print, 4, 'phone')])!; }
-  else if (s.left === 'smoke') g = mergeGeometries([loft([ring(0.02, 1.169, -0.36, 0.0042, 0.0042), ring(0.02, 1.171, -0.425, 0.0042, 0.0042)], M.ceiling, 8), loft([ring(0.02, 1.169, -0.352, 0.0040, 0.0040), ring(0.02, 1.169, -0.361, 0.0046, 0.0046)], M.ember, 8)])!;
-  else g = loft([ring(0, 0.033, -0.06, 0.028, 0.028), ring(0, 0.033, -0.053, 0.033, 0.033), ring(0, 0.033, 0.053, 0.033, 0.033), ring(0, 0.033, 0.06, 0.028, 0.028)], M.metal, 20);
+  else if (s.left === 'can') g = loft([ring(0, 0.033, -0.06, 0.028, 0.028), ring(0, 0.033, -0.053, 0.033, 0.033), ring(0, 0.033, 0.053, 0.033, 0.033), ring(0, 0.033, 0.06, 0.028, 0.028)], M.metal, 20);
+  else g = mergeGeometries([loft([ring(0.02, 1.169, -0.36, 0.0042, 0.0042), ring(0.02, 1.171, -0.425, 0.0042, 0.0042)], M.ceiling, 8), loft([ring(0.02, 1.169, -0.352, 0.0040, 0.0040), ring(0.02, 1.169, -0.361, 0.0046, 0.0046)], M.ember, 8)])!;
+  g.computeBoundingBox();
   const m = mesh(g);
   m.position.set(s.x, 0, s.z);
   m.rotation.y = s.left === 'can' ? 0 : s.yaw;
   m.visible = false;
   return m;
 }
-export const people = () => SOULS.map((s) => ({ soul: s, body: person(s), left: leftover(s) }));
+/** `now` is where they are at first, `glass` where the windows keep them (and where they come back to). */
+export const people = () => SOULS.map((s) => ({ soul: s, now: person(s), glass: person({ ...s.glass, yaw: 0, pose: s.pose === 'sleep' ? 'sleep' : 'sit', coat: s.coat }), left: s.left ? leftover(s) : null }));
+export const figure = () => person(FIGURE);
 
 /** Draws the heights of furniture and people from above. Everything on layer 1 counts. */
 export function bakeTop(renderer: THREE.WebGLRenderer, scene: THREE.Scene): void {

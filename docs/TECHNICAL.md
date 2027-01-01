@@ -57,7 +57,8 @@ src/
     moons/             Two Moons: layout.ts (lamps, rocks), look.ts (realistic stone,
                        snow, moons, fire), build.ts (palace, drum, robed figures)
     ferry/             Night Ferry: layout.ts (seats, windows, passengers), look.ts (lamps,
-                       plastic, sea), prints.ts (signs, the board), build.ts (the ship)
+                       plastic, sea), prints.ts (signs, the board), build.ts (the ship),
+                       story.ts (who goes, who returns, and when)
     graveyard/         the original moonlit graveyard
     cloudkeys/         keycaps (instanced, floating-route generator), the glass
                        hand (hand.ts: rig, camera-relative framing, press
@@ -255,18 +256,24 @@ optional PS1 mode, grain and a vignette.
 
 ## Night Ferry
 
-- **The passengers** are `SOULS` in `layout.ts`, in the order they go. One leaves when enough
-  time has passed (`FIRST`, `NEXT`) and it has been out of view and more than 3 m away for
-  1.2 s (`noticed()` in `index.ts`). It leaves an object. Nothing announces it; only the board
-  by the cafeteria counts. A minute after the last one the lamps begin to fail.
+- **The story** is `Story` in `story.ts`: plain rules without imports, tested by `npm test`. It goes
+  calm, absence, alone, glass, home, done. `tick()` returns events; `index.ts` shows them.
+- **Nobody goes or returns in view:** `noticed()` says whether a place is near or in front of you. Each step
+  also has a minimum time (`TIMES`), and a patience time for people you never looked at.
+- **The passengers** are `SOULS` in `layout.ts`. `glass` is the seat where the windows still show them, and
+  where their thing must go. Each owner of a thing sits under their own ceiling lamp, which flickers
+  while you hold it, and only that owner looks at you.
+- **Only in the glass:** those bodies are on layer 2, which only the window cameras see. For that pass
+  `reflect()` also switches all lamps on. Their heads turn to where your eyes are in the mirror (`faces()`).
 - **Lamps** are rectangles (`area()` in `look.ts`) that light things and also appear in shiny
   ones. `bakeTop()` stores the heights of seats and people seen from above, for soft shadow
   below them, and runs again whenever somebody goes.
-- **Windows** are mirrors at night: `reflect()` draws the room once more per visible side, at half size.
+- **Windows** are mirrors at night: `reflect()` draws the room once more per visible side, at half size
+  (full size once somebody is to be recognised there).
 - **The far light** is a direction (`FAR`), not a place, so it cannot get nearer.
 - **The ship leans** by tilting sea and sky (`uLean`); the ship itself never moves.
-- **Testing:** `__game.current.debug.skip(seconds)` moves the clock on.
-- **Sound:** the scene sends `ferry` (outdoors, distance to television and machine, who is left).
+- **Testing:** `__game.current.debug.skip(seconds)` runs the story on as if you looked away.
+- **Sound:** the scene sends `ferry` (outdoors, distance to television and machine, how few are left, blackout).
 
 ## Effect settings per scene
 
@@ -327,7 +334,7 @@ scene is shown.
 - **Two Moons** (`moons.ts`): slow low chant in free time, one more voice as the lamps
   burn, and a pipe far away.
 - **Night Ferry** (`ferry.ts`): two engine shafts slightly out of step, machine hum, a television
-  mumbling without words, and electric piano that thins out as people go.
+  mumbling without words, coughs and pages, and electric piano that thins out as people go and returns with them.
 - **Nature** (`audio/nature.ts`): wind, waves, crickets, cicadas, bees, frogs and
   six bird songs, all synthesised. A piece creates one `Nature`, starts the parts
   that suit its place, and can `hush()` the animals: they go quiet when the
@@ -346,7 +353,7 @@ scene is shown.
 1. Create `src/scenes/<name>/index.ts` exporting a `SceneDef`:
    ```ts
    export const myScene: SceneDef = {
-     id: 'myscene', name: 'My Scene', mood: 'One line, shown as a tooltip.',
+     id: 'myscene', name: 'My Scene', mood: 'One line, shown in the menu.',
      effects: { pixels: 0, tv: 1 },                             // default effect settings
      create(ctx) {
        const scene = new THREE.Scene();

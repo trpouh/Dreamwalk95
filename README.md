@@ -36,7 +36,7 @@ Sound starts with your first click or key press.
 | **A Thousand Steeples** | An old black-and-white photograph you can walk into. A man in a hat, the snowy ridges of a cathedral, and a city of spires in the fog. Ring the five bells and see what the fog does. |
 | **Amber Hills** | Golden grass, a horse, and a tower with its top in the clouds. Play your pipe to five standing stones and the tower lets you in. The quickest way down is to jump and spread your cloak. |
 | **Two Moons** | A white palace beside a frozen plain. Take a flame from the golden hall and carry it from lamp to lamp to the dark drum before the wind blows it out. |
-| **Night Ferry** | Four in the morning on an almost empty ship between two islands. Rows of plastic seats, a television nobody watches, a humming vending machine. Out on deck there is black water and one light far away. |
+| **Night Ferry** | Four in the morning on an almost empty ship between two islands. Somebody is asleep in your seat, a television plays to nobody, and out on deck there is black water and one light far away. After a while, notice who is missing. Look at the windows, and bring everyone back. |
 | **The Reading Room** | Your life's work is finished. Close it, find its place on the shelf, then take down a book of poems and sit. The sky follows what you read. |
 
 Each world has its own soundtrack, composed live while you play, so it never
@@ -58,7 +58,7 @@ or share the page while you're in a world and the link opens straight into it.
 | In A Thousand Steeples | **W A S D** walk, mouse looks around him, **Shift** run, **Space** jump, **E** ring a bell |
 | In Amber Hills | **W A S D** ride or walk, **Shift** gallop, **Space** jump, hold it in the air to glide, **E** play the pipe, get on or off, **R** whistle for the horse |
 | In Two Moons | **W A S D** walk, **Shift** run (the flame burns faster), **E** take the light or light a lamp |
-| On the Night Ferry | **W A S D** walk, **Shift** hurry, **E** use a door or the machine, or sit down |
+| On the Night Ferry | **W A S D** walk, **Shift** hurry, **E** use a door or the machine, sit down, pick something up or put it on a seat |
 | **E** | open or close a door; get in or out of the truck; press a key in Cloud Keys; read, take a book, sit or lie down in the newest three |
 | **F** | lantern on or off in Mushroom Hollow |
 | In The Clearing | **A D** move, **Space** jump (hold for higher), **S** drop through a bough, **W** step between rows of trees where an arrow shows |
@@ -83,6 +83,7 @@ the reader in the Reading Room are built ahead of time by our own
 | Command | What it does |
 |---|---|
 | `npm run dev` | development server with live reload |
+| `npm test` | check the rules of the Night Ferry |
 | `npm run build` | type-check and build into `dist/` |
 | `npm run preview` | serve that build locally |
 
