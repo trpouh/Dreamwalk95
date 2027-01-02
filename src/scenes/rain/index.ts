@@ -26,6 +26,7 @@ const surface = (v: number) => { const y = 0.13 + 0.30 * Math.sqrt(v); return [y
 export const rain: SceneDef = {
   id: 'rain',
   name: 'The Rain Gate',
+  blurb: "Walk through a stone ring to switch off the rain, and play three singing bowls once it's quiet enough to hear them.",
   effects: { pixels: 0, tv: 0, sfx: 0.9 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.06, 420);

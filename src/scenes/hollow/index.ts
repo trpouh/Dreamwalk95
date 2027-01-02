@@ -53,6 +53,7 @@ async function warmUp(renderer: THREE.WebGLRenderer, g: THREE.Group, camera: THR
 export const hollow: SceneDef = {
   id: 'hollow',
   name: 'Mushroom Hollow',
+  blurb: 'Wander through a village of giant mushrooms by lantern light, but switch it off when something starts wandering after you.',
   effects: { pixels: 0, tv: 0, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene();

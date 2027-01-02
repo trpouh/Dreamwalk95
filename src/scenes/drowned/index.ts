@@ -24,6 +24,7 @@ const STROKE = 1.9;
 export const drowned: SceneDef = {
   id: 'drowned',
   name: 'The Drowned Ring',
+  blurb: 'Pole your little boat through a green swamp, follow the white birds and wake something very, very big.',
   effects: { pixels: 0, tv: 0, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(20, innerWidth / innerHeight, 1, 1200);

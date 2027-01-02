@@ -3,7 +3,7 @@ import type { SceneDef } from '../scenes/types';
 
 /**
  * Title screen: a small list of worlds, and beside it the name of the
- * selected one, which plays live behind it (see main.ts).
+ * selected one and a line about it. That world plays live behind it (see main.ts).
  */
 
 export interface MenuHandlers {
@@ -18,12 +18,13 @@ export interface MenuHandlers {
 }
 
 export function mainMenu(defs: SceneDef[], selected: SceneDef, hd: MenuHandlers): HTMLDivElement {
-  const name = h('h2', {});
+  const name = h('h2', {}), blurb = h('p', {});
   let at = Math.max(0, defs.indexOf(selected));
   const mark = (i: number) => {
     at = i;
     worlds.forEach((b, k) => b.classList.toggle('on', k === i));
     name.textContent = defs[i].name;
+    blurb.textContent = defs[i].blurb;
   };
   const worlds: HTMLElement[] = defs.map((d, i) => {
     const show = () => { mark(i); hd.preview(d); };
@@ -46,7 +47,7 @@ export function mainMenu(defs: SceneDef[], selected: SceneDef, hd: MenuHandlers)
   return h<HTMLDivElement>('div.menu', {},
     h('h1', {}, 'Dreamwalk 95'),
     list,
-    h('div.about', { 'aria-live': 'polite' }, name),
+    h('div.about', { 'aria-live': 'polite' }, name, blurb),
     h('div.links', {}, ...(hd.resume ? [link('Resume', hd.resume)] : []), link('Settings', hd.settings), link('Credits', hd.credits)),
   );
 }

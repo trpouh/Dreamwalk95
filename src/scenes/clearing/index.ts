@@ -26,6 +26,7 @@ const FEET = 41;
 export const clearing: SceneDef = {
   id: 'clearing',
   name: 'The Clearing',
+  blurb: "Climb from treetop to treetop to a lazy guitar, then lie down in the sun like you've earned it.",
   effects: { pixels: 0, tv: 0, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     const light = new Light();

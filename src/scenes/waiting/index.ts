@@ -34,6 +34,7 @@ type Mode = 'walk' | 'scope' | 'sink' | 'look';
 export const waiting: SceneDef = {
   id: 'waiting',
   name: 'What Is Waiting',
+  blurb: "Climb a hill where every step makes it later, catch the starlight and find out what's waiting at the top.",
   effects: { pixels: 0, tv: 0, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(EYE.fov, innerWidth / innerHeight, 0.2, 5000);

@@ -29,6 +29,7 @@ type Thing = 'gate0' | 'gate1' | 'gate2' | 'gate3' | 'switch' | 'spare' | 'log' 
 export const spillway: SceneDef = {
   id: 'spillway',
   name: 'The Spillway',
+  blurb: "Look after an ancient, thundering waterfall, then do the one thing you probably shouldn't: turn it off.",
   effects: { pixels: 0, tv: 0, sfx: 0.9 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.08, 700);

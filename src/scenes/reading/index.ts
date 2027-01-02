@@ -58,6 +58,7 @@ function buildRain(amount: { value: number }): THREE.LineSegments {
 export const readingRoom: SceneDef = {
   id: 'reading',
   name: 'The Reading Room',
+  blurb: "Put your life's work on the shelf, sink into a chair with some poems and watch the sky read along.",
   effects: { pixels: 0, tv: 0, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene();

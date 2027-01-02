@@ -60,6 +60,7 @@ canvas#game {
 .world.on { color: #fff !important; }
 .about { grid-area: about; align-self: center; color: #fff; text-shadow: 0 1px 14px rgba(0, 0, 0, 0.65); pointer-events: none; }
 .about h2 { margin: 0; font-size: clamp(30px, 5vw, 64px); font-weight: normal; line-height: 1.1; text-wrap: balance; }
+.about p { margin: 18px 0 0; max-width: 34em; font-size: clamp(15px, 1.4vw, 19px); line-height: 1.5; text-wrap: pretty; }
 .links { grid-area: links; display: flex; gap: 22px; font-size: 14px; }
 .link { opacity: 0.7; }
 .link:hover { opacity: 1; }
@@ -67,7 +68,8 @@ canvas#game {
 .link:focus-visible { outline: 1px solid #fff; outline-offset: 4px; opacity: 1; }
 @media (max-width: 640px) {
   .menu { grid-template: auto auto minmax(0, 1fr) auto / 1fr; grid-template-areas: "title" "about" "list" "links"; gap: 18px; background: rgba(6, 4, 14, 0.5); }
-  .about { min-height: 3em; }
+  .about { min-height: 9.5em; }
+  .about p { margin-top: 10px; }
   .menu nav { align-self: start; max-height: 100%; }
   .world { line-height: 40px !important; }
 }

@@ -19,6 +19,7 @@ import type { SceneDef, GameScene } from '../types';
 export const graveyard: SceneDef = {
   id: 'graveyard',
   name: 'Graveyard',
+  blurb: 'Take a moonlit stroll among the graves while distant bells play, hopefully not for you.',
   effects: { pixels: 2, tv: 0, sfx: 0.8 },
   create(): GameScene {
     const scene = new THREE.Scene();

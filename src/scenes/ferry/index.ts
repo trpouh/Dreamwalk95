@@ -34,6 +34,7 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export const ferry: SceneDef = {
   id: 'ferry',
   name: 'Night Ferry',
+  blurb: "Settle in for a quiet night crossing, if you can work out who's missing and why it's 04:07 again.",
   effects: { pixels: 0, tv: 0, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.08, 5000);

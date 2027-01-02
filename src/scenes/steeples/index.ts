@@ -20,6 +20,7 @@ const PRINTS = 220;
 export const steeples: SceneDef = {
   id: 'steeples',
   name: 'A Thousand Steeples',
+  blurb: 'Step into an old photograph and ring its five bells to see who comes out of the fog.',
   effects: { pixels: 0, tv: 0, sfx: 0.9 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene();

@@ -21,6 +21,7 @@ const LIFE = 15;
 export const moons: SceneDef = {
   id: 'moons',
   name: 'Two Moons',
+  blurb: "Carry a tiny flame through a grand white palace, and don't let the wind blow your big moment.",
   effects: { pixels: 0, tv: 0, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene();

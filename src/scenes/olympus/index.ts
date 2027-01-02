@@ -31,6 +31,7 @@ const MOVE = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown
 export const olympus: SceneDef = {
   id: 'olympus',
   name: 'Empty Olympus',
+  blurb: 'Leap weightlessly through the home of the gods, return their lost belongings and let them join your heavenly choir.',
   effects: { pixels: 0, tv: 0, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58.6, innerWidth / innerHeight, 0.12, 2200);

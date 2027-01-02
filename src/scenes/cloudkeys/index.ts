@@ -41,6 +41,7 @@ function skyEnvironment(renderer: THREE.WebGLRenderer, cloudTextures: THREE.Text
 export const cloudKeys: SceneDef = {
   id: 'cloudkeys',
   name: 'Cloud Keys',
+  blurb: "Jump from key to key to compose your own melody, just make sure the almighty hand doesn't get in your way.",
   effects: { pixels: 0, tv: 2, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene();

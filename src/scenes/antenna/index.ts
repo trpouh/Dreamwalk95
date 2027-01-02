@@ -28,6 +28,7 @@ const glide = (d: Sliding, dt: number, seconds: number) => {
 export const antenna: SceneDef = {
   id: 'antenna',
   name: 'Salt Array',
+  blurb: 'Drive your truck across an endless salt plain and climb into giant radio dishes while slow synths hum along.',
   effects: { pixels: 0, tv: 0, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene();

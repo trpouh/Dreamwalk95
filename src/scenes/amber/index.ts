@@ -25,6 +25,7 @@ const ROOF = { x: TOWER.x, z: TOWER.z + 6 };
 export const amber: SceneDef = {
   id: 'amber',
   name: 'Amber Hills',
+  blurb: 'Gallop through golden grass, charm some old stones with your pipe, then leap off a tower and let your cloak do the rest.',
   effects: { pixels: 0, tv: 0, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene();

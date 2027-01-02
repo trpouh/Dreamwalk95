@@ -44,6 +44,8 @@ export interface GameScene {
 export interface SceneDef {
   id: string;
   name: string;
+  /** One inviting sentence, shown under the name in the menu. */
+  blurb: string;
   /** This scene's default effect settings; the player can change them per scene. */
   effects?: Partial<SceneEffects>;
   create(ctx: SceneContext): GameScene;

@@ -27,6 +27,7 @@ const SEND = 20, DARK = 11, STILL = 5, ANSWER = SEND + DARK + STILL;
 export const woodpecker: SceneDef = {
   id: 'woodpecker',
   name: 'The Woodpecker',
+  blurb: 'Turn yourself into an antenna and hunt for lost voices, but run for cover when the wall starts knocking.',
   effects: { pixels: 0, tv: 0, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.04, 6000);

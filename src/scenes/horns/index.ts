@@ -28,6 +28,7 @@ const ease = (t: number) => t * t * (3 - 2 * t);
 export const horns: SceneDef = {
   id: 'horns',
   name: 'Winter Station',
+  blurb: 'Ride the lift into a colossal horn above a freezing sea, then find the lever and wake up the whole coast.',
   effects: { pixels: 0, tv: 0, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene();

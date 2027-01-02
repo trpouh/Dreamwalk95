@@ -23,6 +23,7 @@ const START = new THREE.Vector3(LOW.x, LOW.y, LOW.z + 82);
 export const helium: SceneDef = {
   id: 'helium',
   name: 'Helium City',
+  blurb: "Hop into a flying saucer and cruise around a tiny planet to dreamy synth brass, just don't run out of helium.",
   effects: { pixels: 0, tv: 0, sfx: 0.8 },
   create(ctx: SceneContext): GameScene {
     const scene = new THREE.Scene();
