@@ -47,7 +47,7 @@ export const AIR = /* glsl */ `
     float h = clamp(p.y / 62.0, 0.0, 1.3), x = p.x + 2.0 + 5.0 * (noise(vec2(p.y * 0.05, p.z * 0.02)) - 0.5), w = mix(11.0, 25.0, h), g = exp(-x * x / (w * w));
     // sheets of rain and slow banks of fog
     float veil = 0.86 + 0.28 * noise(vec2(p.x * 0.045 + uTime * 0.008, p.y * 0.035 + 4.0)) + 0.05 * (noise(vec2(p.x * 0.7, p.y * 0.02 + uTime * 0.35 * uSpeed)) - 0.5) * uRain;
-    vec3 wet = mix(vec3(0.0075, 0.0120, 0.0095) + vec3(0.022, 0.030, 0.025) * smoothstep(0.0, 0.5, h), mix(vec3(0.105, 0.135, 0.112), vec3(0.78, 0.86, 0.73), smoothstep(0.05, 0.90, h)), g * mix(0.75, 1.0, h)) * veil;
+    vec3 wet = mix(vec3(0.0075, 0.0120, 0.0095) + vec3(0.022, 0.030, 0.025) * smoothstep(0.0, 0.5, h), mix(vec3(0.085, 0.128, 0.106), vec3(0.58, 0.72, 0.60), smoothstep(0.05, 0.95, h)), g * mix(0.75, 1.0, h)) * veil;
     vec3 dry = mix(vec3(0.085, 0.100, 0.092), vec3(0.60, 0.64, 0.59), smoothstep(-0.06, 0.62, h)) * mix(0.55, 1.0, exp(-x * x / (w * w * 3.4))) * (0.92 + 0.16 * noise(p.xy * 0.03));
     vec3 c = mix(dry, wet, uRain);
     // at the end: blue above, gold where the sun must be
@@ -180,7 +180,7 @@ export function waterMaterial(bowl: number): THREE.ShaderMaterial {
         #else
           deep = vW.y - land(vW.xz) + (fbm(vW.xz * 2.6) - 0.5) * 0.42; if (deep < 0.0) discard;
           float run = vQ.y - uFall * 0.085 * 1.6; vec2 p = vec2(vQ.x, run); float fast = smoothstep(0.02, 0.3, deep);
-          s = vec2(noise(p * vec2(3.2, 1.3)) - noise(p * vec2(3.2, 1.3) + vec2(0.4, 0.0)), noise(p * vec2(3.2, 1.3)) - noise(p * vec2(3.2, 1.3) + vec2(0.0, 0.3))) * 0.16 * fast + vec2(noise(p * vec2(9.0, 4.0) + 7.0) - 0.5, noise(p * vec2(9.0, 4.0) + 31.0) - 0.5) * 0.05 * fast;
+          s = vec2(noise(p * vec2(3.2, 1.3)) - noise(p * vec2(3.2, 1.3) + vec2(0.4, 0.0)), noise(p * vec2(3.2, 1.3)) - noise(p * vec2(3.2, 1.3) + vec2(0.0, 0.3))) * 0.24 * fast + vec2(noise(p * vec2(9.0, 4.0) + 7.0) - 0.5, noise(p * vec2(9.0, 4.0) + 31.0) - 0.5) * 0.05 * fast;
           s += (drops(vW.xz, 0.55) * 0.10 + drops(vW.xz + 3.3, 0.24) * 0.10 * smoothstep(20.0, 6.0, d)) * smoothstep(34.0, 10.0, d); s *= mix(1.0, 0.35, smoothstep(10.0, 50.0, d));
           foam = smoothstep(0.66, 0.90, noise(p * vec2(9.0, 2.6) + 3.0) * 0.6 + noise(p * vec2(23.0, 7.0)) * 0.4 + 0.10 * smoothstep(0.10, 0.02, deep)) * smoothstep(0.0, 0.05, deep);
         #endif
@@ -191,7 +191,7 @@ export function waterMaterial(bowl: number): THREE.ShaderMaterial {
           float t = (${f(RING.z)} - vW.z) / r.z; if (t > 0.0) { vec3 h = vW + r * t; float q = length(h.xy - vec2(${f(RING.x)}, ${f(RING.y)})); m = mix(m, vec3(0.010, 0.014, 0.013), smoothstep(${f(RING.r - 0.3)}, ${f(RING.r + 0.3)}, q) * smoothstep(${f(RING.R + 0.3)}, ${f(RING.R - 0.3)}, q)); }
         #endif
         vec3 bed = lin(texture2D(tMoss, vW.xz / 2.3).rgb) * vec3(0.20, 0.17, 0.10) * fallen(vW, vec3(0.0, 1.0, 0.0), 1.0) * exp(-deep * 3.0);
-        vec3 o = mix(bed, m * 1.45, clamp(fr * 1.3 + 0.10, 0.0, 1.0)) + foam * 0.07 * fallen(vW, vec3(0.0, 1.0, 0.0), 1.0) * uRain;
+        vec3 o = mix(bed, m * mix(1.15, 0.86, uRain), clamp(fr * 1.2 + 0.05, 0.0, 1.0)) + foam * 0.07 * fallen(vW, vec3(0.0, 1.0, 0.0), 1.0) * uRain;
         gl_FragColor = vec4(expose(through(o, vW)), 1.0);
       }`,
   });
