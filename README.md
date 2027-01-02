@@ -1,6 +1,6 @@
 # Dreamwalk 95
 
-Seventeen small, strange places to wander through in your browser, made to look
+Twenty-two small, strange places to wander through in your browser, made to look
 and sound like half-remembered 90s games. Most have no goals,
 and nothing can hurt you for long.
 
@@ -39,6 +39,10 @@ Sound starts with your first click or key press.
 | **Night Ferry** | Four in the morning on an almost empty ship between two islands. Somebody is asleep in your seat, a television plays to nobody, and out on deck there is black water and one light far away. You land at 04:25, but the clock keeps going back to 04:07. Search the ship for the reason, notice who is missing, and bring everyone back. |
 | **The Drowned Ring** | A small painted boat on green water, and something enormous asleep in the dark. Four old lamps stand in the swamp, each with something wrong with it. Follow the white birds, and wake the ring's four eyes. |
 | **The Spillway** | You keep a waterfall as old as anyone remembers, in a concrete shaft without an end. It can be turned off. Shut the four gates on the great pipe, pull the lever in the station, and see what it was hiding. |
+| **Empty Olympus** | A hall for twelve gods, open to the clouds, and nobody in it. You weigh little here. Five of them have left something behind: catch the sandals, outwait the owl, and bring each thing back to its statue. Whoever has theirs again rises among the clouds and joins the music. |
+| **The Rain Gate** | A green valley where it has always rained, and a stone ring across the stream. Walk through it and the rain has stopped. Three stone bowls want to be heard: they need rain to fill, and quiet to sound. |
+| **The Woodpecker** | A radar wall a kilometre long still knocks ten times a second, though nobody is left to listen. Four old recordings hang in its wires. Find them by ear, with your own body as the antenna, and get under concrete when the lamps go down. |
+| **What Is Waiting** | A path up a green hill to an observatory, and somebody with a dog always a little ahead of you. The hour goes by how high you stand: afternoon below, stars at the top. Three lenses lie beside the path, and each shines only at its own hour. |
 | **The Reading Room** | Your life's work is finished. Close it, find its place on the shelf, then take down a book of poems and sit. The sky follows what you read. |
 
 Each world has its own soundtrack, composed live while you play, so it never
@@ -63,6 +67,10 @@ or share the page while you're in a world and the link opens straight into it.
 | On the Night Ferry | **W A S D** walk, **Shift** hurry, **E** use a door or the machine, sit down, pick something up or put it on a seat |
 | In The Drowned Ring | **A D** pole the boat, **W S** to the far or near side, **Shift** harder, **E** use; at a lamp **A D** turn it and **E** lets go |
 | In The Spillway | **W A S D** walk, mouse looks, **Shift** run, **E** use; hold **E** to turn a wheel |
+| In Empty Olympus | **W A S D** walk, **Shift** run, **Space** jump (again in the air once you have the sandals), **E** take or give back |
+| In The Rain Gate | **W A S D** walk, **Shift** run, **E** turn, lift, set down or strike a bowl |
+| In The Woodpecker | **W A S D** walk, mouse turns you (and the antenna), **Shift** run, hold **E** to record, **E** at the desk |
+| In What Is Waiting | **W A S D** walk, **Shift** run, **E** use; at the telescope, mouse or **W A S D** turn it and **E** steps back |
 | **E** | open or close a door; get in or out of the truck; press a key in Cloud Keys; read, take a book, sit or lie down in the newest three |
 | **F** | lantern on or off in Mushroom Hollow |
 | In The Clearing | **A D** move, **Space** jump (hold for higher), **S** drop through a bough, **W** step between rows of trees where an arrow shows |
@@ -82,13 +90,13 @@ buildings, music and sound effects are all generated in code when the game
 runs. There are three exceptions. The glass hand is an imported model (MIT licence,
 see [CREDITS.md](CREDITS.md)). Winter Station, Mushroom Hollow, the clouds and
 the reader in the Reading Room, and the models of Amber Hills, The Drowned Ring, A Thousand
-Steeples and The Spillway are built ahead of time by our own [Blender](https://www.blender.org) scripts in `tools/`. The Drowned Ring and The Spillway use photographed surfaces, and one photographed morning, from
+Steeples, The Spillway, What Is Waiting, Empty Olympus, The Rain Gate and The Woodpecker are built ahead of time by our own [Blender](https://www.blender.org) scripts in `tools/`. The Drowned Ring, The Spillway, The Rain Gate and The Woodpecker use photographed surfaces, and The Spillway one photographed morning, from
 [Poly Haven](https://polyhaven.com) (CC0).
 
 | Command | What it does |
 |---|---|
 | `npm run dev` | development server with live reload |
-| `npm test` | check the rules of the Night Ferry, The Drowned Ring and The Spillway, and the woven music |
+| `npm test` | check the rules of the worlds that have some (Night Ferry, The Drowned Ring, The Spillway and the four after it), and the woven music |
 | `npm run build` | type-check and build into `dist/` |
 | `npm run preview` | serve that build locally |
 

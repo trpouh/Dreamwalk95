@@ -64,13 +64,13 @@ export function creditsWindow(close: () => void, blip: () => void): HTMLDivEleme
   const a = (href: string, text: string) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
   return win('About / Credits', [
     h('p', { style: 'margin:0 0 10px;font-size:13px' },
-      'Dreamwalk 95: everything is made in code (textures, models, music, sound), except the glass hand, five photographed surfaces and one photographed morning.'),
+      'Dreamwalk 95: everything is made in code (textures, models, music, sound), except the glass hand, some photographed surfaces and one photographed morning.'),
     h('p', { style: 'margin:0 0 6px;font-size:13px' }, h('b', {}, 'Glass hand model')),
     h('p', { style: 'margin:0 0 10px;font-size:12px;line-height:1.5' },
       '"generic-hand" from ', a('https://github.com/immersive-web/webxr-input-profiles/tree/main/packages/assets/profiles/generic-hand', 'WebXR Input Profiles'),
       ', © 2019 Amazon, ', a('https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/assets/LICENSE.md', 'MIT License'),
       '. Material replaced with a custom glass shader and re-posed at runtime.'),
-    h('p', { style: 'margin:0 0 10px;font-size:12px;line-height:1.5' }, 'Concrete, plaster, bark, rusting paint and the morning in The Drowned Ring and The Spillway: ', a('https://polyhaven.com', 'Poly Haven'), ', CC0.'),
+    h('p', { style: 'margin:0 0 10px;font-size:12px;line-height:1.5' }, 'Concrete, plaster, bark, rusting paint, rock, moss and the morning in The Drowned Ring, The Spillway, The Rain Gate and The Woodpecker: ', a('https://polyhaven.com', 'Poly Haven'), ', CC0.'),
     h('p', { style: 'margin:0;font-size:11px;color:#3c3466' }, 'Full license texts: CREDITS.md'),
     h('div.row', {}, h('button.btn', { click: () => { blip(); close(); } }, 'OK')),
   ], 'small');

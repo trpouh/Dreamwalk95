@@ -2,12 +2,15 @@
 
 Everything in Dreamwalk 95 is made in code. Nearly all of it is generated at
 runtime; Winter Station, Mushroom Hollow, the Reading Room's clouds and reader, and the models of
-Amber Hills, The Drowned Ring, A Thousand Steeples and The Spillway are
+Amber Hills, The Drowned Ring, A Thousand Steeples, The Spillway, What Is
+Waiting, Empty Olympus, The Rain Gate and The Woodpecker are
 generated ahead of time by this project's own Blender scripts (`tools/horns`,
 `tools/hollow`, `tools/reading`, `tools/amber`, `tools/drowned`, `tools/steeples`,
-`tools/spillway`). Two things come from
-elsewhere: the giant glass hand in the Cloud Keys scene, an imported 3D model, and three
-photographed surfaces in The Drowned Ring and The Spillway.
+`tools/spillway`, `tools/waiting`, `tools/olympus`, `tools/rain`,
+`tools/woodpecker`). Two things come from
+elsewhere: the giant glass hand in the Cloud Keys scene, an imported 3D model, and the
+photographed surfaces in The Drowned Ring, The Spillway, The Rain Gate and The Woodpecker
+(which uses those of The Spillway).
 
 ## Surfaces: `public/textures/drowned-*.jpg`
 
@@ -24,6 +27,17 @@ photographed surfaces in The Drowned Ring and The Spillway.
 - **License:** CC0 (public domain), no attribution required
 - **Changes:** made smaller and saved as JPEG; contact shadows multiplied into the colour; relief and roughness packed into one
   picture; the panorama cropped around the sun
+
+## Surfaces: `public/textures/rain-*.jpg`
+
+- **Assets:** "Lichen Rock" (`rock`), "Forest Leaves 02" (`moss`) and "Aerial Grass Rock" (`field`)
+- **Source:** Poly Haven, <https://polyhaven.com/textures>
+- **License:** CC0 (public domain), no attribution required
+- **Changes:** made smaller and saved as JPEG; relief and roughness packed into one picture
+
+## The song in Empty Olympus
+
+The melody is the Seikilos epitaph (first or second century, public domain), arranged for this game. The English lines are our own translation.
 
 ## Hand model: `public/models/hand-right.glb`
 

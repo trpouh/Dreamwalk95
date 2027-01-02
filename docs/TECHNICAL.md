@@ -65,6 +65,14 @@ src/
                        boat.ts (boat and ferryman), birds.ts
     spillway/          The Spillway: layout.ts (positions, angles along the wall), gates.ts (the rules),
                        look.ts (concrete, mist, falling water, the morning), build.ts, world.ts (collision)
+    olympus/           Empty Olympus: layout.ts (positions), gods.ts (the rules: who has what, owl, lightning),
+                       look.ts (gouache, sky from rendered clouds, gods in the clouds), build.ts, world.ts (where feet stand)
+    rain/              The Rain Gate: layout.ts, bowls.ts (the rules), look.ts (mist, moss, wet stone, water),
+                       gate.ts (the other weather through the ring), land.ts, build.ts
+    woodpecker/        The Woodpecker: layout.ts, lattice.ts (the sticks of one bay), receiver.ts (the rules), look.ts
+                       (fog, steel, concrete), build.ts, world.ts (collision), sounds.ts (static, tunes, knocking)
+    waiting/           What Is Waiting: layout.ts (hill, path), hours.ts (the rules: height and hour), look.ts (brushwork, light
+                       of every hour), and the hill, the house, the walkers and the telescope
     graveyard/         the original moonlit graveyard
     cloudkeys/         keycaps (instanced, floating-route generator), the glass
                        hand (hand.ts: rig, camera-relative framing, press
@@ -85,7 +93,7 @@ src/
                        darkAmbient (graveyard, incl. wind, owls, crows, creaks,
                        carillon), rooftop, aeroGardens, longBaseline (Salt Array),
                        winterStation, hollow, clearing, readingRoom, heliumCity,
-                       steeples, amber, moons, ferry, drowned, spillway,
+                       steeples, amber, moons, ferry, drowned, spillway, olympus, rain, woodpecker, waiting,
                        common PieceBase
   ui/                  menu, pause, settings, transitions,
                        now-playing label, caption.ts (text a world wants you
@@ -241,7 +249,7 @@ optional PS1 mode, grain and a vignette.
 ## Models from Blender
 
 - **Where:** `tools/shared/sculpt.py` is the kit (tubes, lathes, skins, clay, baked shade); `tools/amber`,
-  `tools/drowned`, `tools/steeples` and `tools/spillway` hold the models. All of it is code, in the game's own coordinates.
+  `tools/drowned`, `tools/steeples`, `tools/spillway`, `tools/olympus`, `tools/rain`, `tools/waiting` and `tools/woodpecker` hold the models. All of it is code, in the game's own coordinates.
 - **Build:** `sh tools/<world>/build.sh` (Blender 5.2, `npx`; under a minute each).
   They write `public/models/<world>.glb`. Commit the result: the site's build does not run Blender.
 - **Loading:** `shared/kit.ts`. `kit.part('name')` returns a group that fills itself once the file is there; the
@@ -345,6 +353,55 @@ optional PS1 mode, grain and a vignette.
 - **Testing:** `__game.current.debug.place(x, y, z, lookX, lookZ)` puts you anywhere; `gates` can be set by hand.
 - **Sound:** the scene sends `spill` (flow, how near, inside, day, gates shut). After the lever there is nothing for a while.
 
+## Empty Olympus
+
+- **The rules** are `Gods`, `Owl` and `Storm` in `gods.ts`, without imports, tested by `npm test`.
+- **The opening view** follows a painting: `COLUMNS` and the knoll were measured from it. A shifted projection (`lens()`, as in The
+  Reading Room) keeps the columns upright while you look up.
+- **Where feet stand:** `Field` in `world.ts` renders the models once from straight above and reads the heights back, one field
+  below the roof and one on top of it. Rocks, steps and rubble are walkable exactly as modelled.
+- **The clouds** are spheres grown on spheres, rendered by `tools/olympus/clouds.py` in three lights (sun from the left, open sky, sun
+  from behind) into one picture's red, green and blue. `cloud()` colours them, so the same picture turns gold at the end.
+- **The gods** are one model each, used twice: as a statue, and 92 times larger with `giantMaterial`, which fades into `sky()`.
+- **State for shaders:** `uHome` (statue has its own back), `uGod` (risen), `uGlory` (how many are back).
+- **Testing:** `__game.current.debug.teleport(x, z)`; `gods.state[i]` can be set to `lost`, `carried` or `home`, and `risen = 0.001` starts the stones.
+
+## The Rain Gate
+
+- One valley, two kinds of weather. `uRain` (1 rain, 0 quiet) drives light, fog, wetness, stream and rain.
+- **The ring** (`gate.ts`) draws the scene a second time from the same eye in the other weather and shows it on the ring's disc. Only
+  the disc's rectangle is drawn, and nothing when the ring is out of view. Crossing swaps the two states without a cut.
+- Through the ring the weather changes, beside it it does not. The puzzle needs both.
+- `glow()` in `look.ts` is the brightness of the mist at any point: the same function is sky, fog and what wet things mirror.
+- `layout.ts` and `bowls.ts` have no imports, so Blender, the tests and the game share them.
+- Rain is instanced streaks moved by an integrated distance, so it can slow down, hang as drops and fall upwards.
+
+## The Woodpecker
+
+- **One list of sticks, two uses:** `lattice.ts` describes one bay of steel. Blender turns it into a model, and the game draws the
+  same sticks flat on cards for far away. The two change over by distance, so nothing gets thinner than a pixel and flickers.
+- **Cards:** three along the wall and two across it per bay, mipmapped, with red for what carries, green for wires and blue for
+  the screen. A little plain darkness is mixed in, which makes the wall a mass instead of a grid.
+- **Shifted lens:** as in Empty Olympus; the sky shader has to know about the shift.
+- **Fog is the light:** `sky(direction)` gives the colour of the air, and everything fades into exactly that colour.
+- **The receiver** (`receiver.ts`, no imports, tested): far away a signal is strongest towards its place; within a few metres the
+  way it hangs in the wire counts. It also keeps the clock of the wall, the tape and the wiping.
+- **Collision** is made of boxes from `layout.ts`, which Blender reads too (`plan.mjs`). If you fall more than 5 m, you fade back to
+  where you last stood.
+
+## What Is Waiting
+
+- One value, the hour, comes from the height you stand at (`hours.ts`, no imports, tested). `setHour` in `look.ts` turns it into
+  sun or moon, sky, light and shade colours and lit windows.
+- Every surface has a colour for light and one for shade; the border between them is dry-brush noise whose stroke size follows the
+  distance (and the zoom of the telescope).
+- The shadow map is drawn again only when the sun has moved a little. Walkers' shadows are worked out in the shader, as is the long
+  shadow that climbs the hill after you.
+- The distant ridges are heights in a 4096 x 7 texture made at start; the sky is drawn last, so covered pixels cost nothing.
+- Hill and path come from `layout.ts`, which Blender also reads (`tools/waiting/plan.mjs`).
+- On the building, collision works in angle and radius: terraces are rings, stairs are ramps between two angles.
+- The end uses the same hill through a 0.62 degree lens; the hour then follows the height you look at.
+
 ## Effect settings per scene
 
 `SceneDef.effects` holds a scene's defaults: `sfx` (volume), `pixels` (0 full
@@ -411,6 +468,17 @@ scene is shown.
   eye adds voices; when the ring turns, stone rumbles and D minor opens into D major.
 - **The Spillway** (`spillway.ts`): a roar that hides one low chord. The chord comes out as the water goes down; then silence,
   then a slow major one.
+- **Empty Olympus** (`olympus.ts`): a slow half-time beat in triplets (deep drum, a clap in a huge hall, sistrum) under harp, strings and
+  choir in A mixolydian, tuned in pure thirds and fifths (`pure`). The tune is the Seikilos epitaph, the oldest complete song we have. The scene
+  sends `god` with an index; each adds its own layer.
+- **The Rain Gate** (`rain.ts`): synthesised rain at three distances over a low drone in B, slow dark pads and far metal. In the quiet
+  there is one thin tone, until three bowls with beating partials (B, F sharp, D sharp) stay and build a chord, which opens at the end.
+- **The Woodpecker** (`woodpecker.ts`): slow swells like breathing, wind in five tuned wires, lamp hum, groaning steel, no beat. Each
+  recording uncovers one more voice of a sad, warm chord. The static, the four tunes on one shared clock and the knocking are in
+  the scene's `sounds.ts`.
+- **What Is Waiting** (`waiting.ts`): a library cue in 5/4 (3+3+2+2): a walking analogue arpeggio with tape echo, a worn-tape flute
+  and string machines. It thins out and darkens as you climb, crickets replace the birds, each star adds a bell line, and the whole
+  tune returns at the end.
 - **Nature** (`audio/nature.ts`): wind, waves, crickets, cicadas, bees, frogs and
   six bird songs, all synthesised. A piece creates one `Nature`, starts the parts
   that suit its place, and can `hush()` the animals: they go quiet when the
