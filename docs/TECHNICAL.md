@@ -71,6 +71,8 @@ src/
                        gate.ts (the other weather through the ring), land.ts, build.ts
     woodpecker/        The Woodpecker: layout.ts, lattice.ts (the sticks of one bay), receiver.ts (the rules), look.ts
                        (fog, steel, concrete), build.ts, world.ts (collision), sounds.ts (static, tunes, knocking)
+    pearls/            The Pearl Fishers: layout.ts (shore, depths, beds), dive.ts (the rules: breath, oysters), song.ts (the notes
+                       and the clock), look.ts (the engraver's lines), world.ts (collision, air under the dome), build.ts
     waiting/           What Is Waiting: layout.ts (hill, path), hours.ts (the rules: height and hour), look.ts (brushwork, light
                        of every hour), and the hill, the house, the walkers and the telescope
     graveyard/         the original moonlit graveyard
@@ -93,7 +95,7 @@ src/
                        darkAmbient (graveyard, incl. wind, owls, crows, creaks,
                        carillon), rooftop, aeroGardens, longBaseline (Salt Array),
                        winterStation, hollow, clearing, readingRoom, heliumCity,
-                       steeples, amber, moons, ferry, drowned, spillway, olympus, rain, woodpecker, waiting,
+                       steeples, amber, moons, ferry, drowned, spillway, olympus, rain, woodpecker, waiting, pearls,
                        common PieceBase
   ui/                  menu, pause, settings, transitions,
                        now-playing label, caption.ts (text a world wants you
@@ -249,7 +251,7 @@ optional PS1 mode, grain and a vignette.
 ## Models from Blender
 
 - **Where:** `tools/shared/sculpt.py` is the kit (tubes, lathes, skins, clay, baked shade); `tools/amber`,
-  `tools/drowned`, `tools/steeples`, `tools/spillway`, `tools/olympus`, `tools/rain`, `tools/waiting` and `tools/woodpecker` hold the models. All of it is code, in the game's own coordinates.
+  `tools/drowned`, `tools/steeples`, `tools/spillway`, `tools/olympus`, `tools/rain`, `tools/waiting`, `tools/woodpecker` and `tools/pearls` hold the models. All of it is code, in the game's own coordinates.
 - **Build:** `sh tools/<world>/build.sh` (Blender 5.2, `npx`; under a minute each).
   They write `public/models/<world>.glb`. Commit the result: the site's build does not run Blender.
 - **Loading:** `shared/kit.ts`. `kit.part('name')` returns a group that fills itself once the file is there; the
@@ -402,6 +404,16 @@ optional PS1 mode, grain and a vignette.
 - On the building, collision works in angle and radius: terraces are rings, stairs are ramps between two angles.
 - The end uses the same hill through a 0.62 degree lens; the hour then follows the height you look at.
 
+## The Pearl Fishers
+
+- **Lines:** `ink(c, tone)` in `look.ts` rules black lines across any coordinate `c`. `fwidth` tells how dense they are on screen; they
+  split in two as you come closer, so their distance in pixels (`uPx`) stays the same. Brightness is only the width of the lines, over a flat wash.
+- **Clock:** the music sets `clock` in `song.ts` (audio time), the world reads it. Sixteen bars of song, five without. While she sings
+  `uMoon` rises, the sea lights up and `Catch.tick` opens the oysters. Without sound the world keeps the same time by itself.
+- **Breath:** 15 seconds. The deepest bed cannot be reached and left on that without a diving stone from the raft; a test checks it.
+- **Second surface:** `World.waterLevel` answers differently under the sunken dome, where air is caught.
+- **Looks while building:** `tools/pearls/build.sh --look leila land` renders pictures of the named parts.
+
 ## Effect settings per scene
 
 `SceneDef.effects` holds a scene's defaults: `sfx` (volume), `pixels` (0 full
@@ -476,6 +488,8 @@ scene is shown.
 - **The Woodpecker** (`woodpecker.ts`): slow swells like breathing, wind in five tuned wires, lamp hum, groaning steel, no beat. Each
   recording uncovers one more voice of a sad, warm chord. The static, the four tunes on one shared clock and the knocking are in
   the scene's `sounds.ts`.
+- **The Pearl Fishers** (`pearls.ts`): Bizet's romance for a synthesised soprano (two saws through vowel filters, sliding between notes)
+  over his rocking bass on a harp. Each pearl adds cor anglais, strings, flute or choir; at the end a tenor sings a sixth below.
 - **What Is Waiting** (`waiting.ts`): a library cue in 5/4 (3+3+2+2): a walking analogue arpeggio with tape echo, a worn-tape flute
   and string machines. It thins out and darkens as you climb, crickets replace the birds, each star adds a bell line, and the whole
   tune returns at the end.

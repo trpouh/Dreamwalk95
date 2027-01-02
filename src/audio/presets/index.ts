@@ -21,6 +21,7 @@ import { olympus } from './olympus';
 import { rain } from './rain';
 import { woodpecker } from './woodpecker';
 import { waiting } from './waiting';
+import { pearls } from './pearls';
 
 /**
  * Soundtrack presets by id. A scene names its preset in `GameScene.music`.
@@ -52,4 +53,5 @@ export const PRESETS: Record<string, PresetFactory> = {
   rain,
   woodpecker,
   waiting,
+  pearls,
 };
