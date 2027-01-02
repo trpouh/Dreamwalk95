@@ -18,6 +18,7 @@ import { ferry } from './ferry';
 import { drowned } from './drowned';
 import { spillway } from './spillway';
 import { olympus } from './olympus';
+import { rain } from './rain';
 
 /**
  * Soundtrack presets by id. A scene names its preset in `GameScene.music`.
@@ -46,4 +47,5 @@ export const PRESETS: Record<string, PresetFactory> = {
   drowned,
   spillway,
   olympus,
+  rain,
 };
