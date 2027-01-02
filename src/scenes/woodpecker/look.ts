@@ -117,8 +117,8 @@ export const card = (map: THREE.Texture, mass: number) => new THREE.ShaderMateri
   vertexShader: 'varying vec3 vW; varying vec2 vUv; void main() { vUv = uv; vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }',
   fragmentShader: /* glsl */ `varying vec3 vW; varying vec2 vUv; uniform sampler2D tMap; uniform float uMass; ${AIR}
     void main() {
-      float d = distance(vW, cameraPosition); vec4 t = texture2D(tMap, vUv); float far = smoothstep(150.0, 200.0, d), torn = smoothstep(0.66, 0.72, fbm(vec2(vW.z + vW.x * 1.7, vW.y) * 0.10 + 5.0));
-      float a = 1.0 - (1.0 - t.r * far) * (1.0 - t.g * smoothstep(30.0, 65.0, d)) * (1.0 - t.b * 0.9 * smoothstep(4.0, 16.0, d)); a *= 1.0 - 0.75 * torn; a = 1.0 - (1.0 - a) * (1.0 - uMass * smoothstep(12.0, 60.0, d) * smoothstep(-6.0, -50.0, vW.z) * (0.45 + 0.75 * fbm(vec2(vW.z * 0.07, vW.y * 0.025) + 20.0)));  if (a < 0.01) discard;
+      float d = distance(vW, cameraPosition); vec4 t = texture2D(tMap, vUv); float far = smoothstep(150.0, 200.0, d), torn = smoothstep(0.76, 0.84, noise(vec2(vW.z + vW.x * 1.7, vW.y) * 0.17 + 5.0));
+      float a = 1.0 - (1.0 - t.r * far) * (1.0 - t.g * smoothstep(30.0, 65.0, d)) * (1.0 - t.b * 0.9 * smoothstep(4.0, 16.0, d)); a *= 1.0 - 0.75 * torn; a = 1.0 - (1.0 - a) * (1.0 - uMass * smoothstep(12.0, 60.0, d) * smoothstep(-6.0, -50.0, vW.z) * (0.50 + 0.65 * noise(vec2(vW.z * 0.11, vW.y * 0.04) + 20.0)));  if (a < 0.01) discard;
       vec3 c = vec3(0.050, 0.055, 0.064) + vec3(0.085) * floods(vW, vec3(-1.0, 0.0, 0.0));
       gl_FragColor = vec4(air(c, vW), min(a * 1.15, 1.0));
     }`,
@@ -143,8 +143,8 @@ export const shine = new THREE.ShaderMaterial({
 export const uNear = { value: 0 };
 export const distant = new THREE.ShaderMaterial({
   uniforms: { uTime: U.uTime, uNear }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  vertexShader: 'attribute vec3 aAt, aLamp; uniform float uTime, uNear; varying vec2 vP; varying float vA; void main() { vP = position.xy * 2.0; float t = uNear - aLamp.x; vA = smoothstep(0.0, 2.5, t) * (0.85 + 0.15 * sin(uTime * (0.5 + aLamp.y) + aLamp.y * 30.0)) * aLamp.z; vec4 v = viewMatrix * vec4(aAt, 1.0); v.xy += position.xy * 46.0 * aLamp.z; gl_Position = projectionMatrix * v; }',
-  fragmentShader: 'varying vec2 vP; varying float vA; void main() { float r = length(vP); if (r > 1.0) discard; gl_FragColor = vec4(vec3(1.0, 0.80, 0.58) * (smoothstep(0.16, 0.05, r) + pow(1.0 - r, 3.5) * 0.45) * vA, 1.0); }',
+  vertexShader: 'attribute vec3 aAt, aLamp; uniform float uTime, uNear; varying vec2 vP; varying float vA; void main() { vP = position.xy * 2.0; float t = uNear - aLamp.x; vA = smoothstep(0.0, 2.5, t) * (0.85 + 0.15 * sin(uTime * (0.5 + aLamp.y) + aLamp.y * 30.0)) * aLamp.z; vec4 v = viewMatrix * vec4(aAt, 1.0); v.xy += position.xy * 120.0 * aLamp.z; gl_Position = projectionMatrix * v; }',
+  fragmentShader: 'varying vec2 vP; varying float vA; void main() { float r = length(vP); if (r > 1.0) discard; gl_FragColor = vec4(vec3(1.0, 0.80, 0.58) * (smoothstep(0.13, 0.05, r) * 1.1 + pow(1.0 - r, 3.0) * 0.55) * vA, 1.0); }',
 });
 /** The camera's lens is shifted (index.ts), and the sky has to know. */
 const SKY = 'varying vec3 vD; void main() { vD = vec3(position.x / projectionMatrix[0][0], (position.y + projectionMatrix[2][1]) / projectionMatrix[1][1], -1.0) * mat3(viewMatrix); gl_Position = vec4(position.xy, 1.0, 1.0); }';

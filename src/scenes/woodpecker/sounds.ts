@@ -41,9 +41,9 @@ export class Wire {
     if (!this.ctx) this.build(ctx);
     const t = ctx.currentTime, hold = (p: AudioParam, v: number, k = 0.08) => { p.cancelScheduledValues(t); p.setTargetAtTime(v, t, k); p.setTargetAtTime(0, t + 0.5, 0.15); };
     const c = s.drowned ? 0 : s.clear, noise = s.all > 0 ? 0 : s.drowned ? 0.5 : 1 - 0.86 * c;
-    hold(this.hiss.gain, 0.040 * noise * s.loud); this.band.frequency.setTargetAtTime(1100 + 900 * (1 - c) + 250 * Math.sin(t * 0.7), t, 0.2); hold(this.whistle.gain, 0.006 * s.loud * Math.max(0, 1 - Math.abs(c - 0.35) * 4)); this.tone.frequency.setTargetAtTime(500 + 1500 * Math.abs(0.72 - c), t, 0.15);
-    this.pan.pan.setTargetAtTime(s.all > 0 ? 0 : s.side * 0.85, t, 0.1); hold(this.full.gain, s.all * 0.9, 1.2); this.small.frequency.setTargetAtTime(950 + 500 * s.all, t, 0.5); this.muffle.frequency.setTargetAtTime(s.indoors ? 260 : 1400, t, 0.1);
-    this.gains = TUNES.map((_, i) => (s.all > 0 ? 1 : i === s.best ? c ** 1.3 * s.loud : 0));
+    hold(this.hiss.gain, 0.062 * noise * s.loud); this.band.frequency.setTargetAtTime(1100 + 900 * (1 - c) + 250 * Math.sin(t * 0.7), t, 0.2); hold(this.whistle.gain, 0.006 * s.loud * Math.max(0, 1 - Math.abs(c - 0.35) * 4)); this.tone.frequency.setTargetAtTime(500 + 1500 * Math.abs(0.72 - c), t, 0.15);
+    this.pan.pan.setTargetAtTime(s.all > 0 ? 0 : s.side * 0.85, t, 0.1); hold(this.full.gain, s.all * 0.45, 1.2); this.small.frequency.setTargetAtTime(950 + 500 * s.all, t, 0.5); this.muffle.frequency.setTargetAtTime(s.indoors ? 260 : 1400, t, 0.1);
+    this.gains = TUNES.map((_, i) => (s.all > 0 ? 0.75 * Math.min(1, s.all * 2) : i === s.best ? c ** 1.3 * s.loud : 0));
     if (this.next < t) { this.next = t + 0.06; }
     while (this.next < t + 0.18) { this.play(this.beat, this.next); this.next += BEAT / 2; this.beat = (this.beat + 0.5) % ROUND; }
   }
@@ -73,7 +73,7 @@ export class Wire {
     const ctx = this.ctx; if (!ctx || ctx.state !== 'running') return;
     const t = ctx.currentTime; if (this.knock < t) this.knock = t + 0.02;
     while (this.knock < t + 0.15 && since < KNOCKING - 0.2) {
-      const v = 0.17 * Math.min(1, 0.35 + since) * (0.9 + Math.random() * 0.2), o = ctx.createOscillator(), g = ctx.createGain(), at = this.knock;
+      const v = 0.31 * Math.min(1, 0.35 + since) * (0.9 + Math.random() * 0.2), o = ctx.createOscillator(), g = ctx.createGain(), at = this.knock;
       o.frequency.setValueAtTime(290, at); o.frequency.exponentialRampToValueAtTime(118, at + 0.03); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + 0.003); g.gain.exponentialRampToValueAtTime(0.0006, at + 0.075); o.connect(g).connect(this.wall); o.start(at); o.stop(at + 0.08); o.onended = () => { o.disconnect(); g.disconnect(); };
       noiseBurst(ctx, this.wall, this.e.white, at, 0.035, v * 0.5, 'bandpass', 900, 500, 1.5); this.knock += 0.1;
     }

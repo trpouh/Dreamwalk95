@@ -15,7 +15,7 @@ const CHORDS: readonly (readonly number[])[] = [[34, 53, 58, 61, 72], [30, 53, 5
 const HOME: readonly (readonly number[])[] = [[37, 53, 56, 61, 72], [30, 53, 58, 61, 70], [34, 53, 56, 61, 68], [32, 51, 56, 60, 75]];
 
 class WoodpeckerPiece extends PieceBase {
-  readonly level = 1.25;
+  readonly level = 1.1;
   private music: GainNode;
   private hum: GainNode;
   private wires: GainNode;
