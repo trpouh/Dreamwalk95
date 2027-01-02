@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, lerp, rng, smoothstep } from '../../core/noise';
+import { clamp, lerp, rng, smoothstep, valueNoise } from '../../core/noise';
 import { SKY_VERTEX, skyTriangle } from '../shared/real';
 import { NOISE, SUNLIT } from '../shared/sunmap';
 import { HOUSE, ROOF, DOME } from './layout';
@@ -93,13 +93,14 @@ const AIR = /* glsl */ `
     return c + uGlow * exp(-max(e, 0.0) * 4.2) * (0.16 + 0.84 * west * west * west) * smoothstep(-0.5, 0.05, e);
   }
   /** Mist in the valleys round the hill. */
-  vec3 mist(vec3 d) { vec3 a = air(vec3(d.x, 0.02, d.z)); return mix(a, mix(vec3(0.52, 0.645, 0.64) * uCool, a, 0.35), 0.8); }
+  vec3 mist(vec3 d) { vec3 a = air(vec3(d.x, 0.02, d.z)); return mix(a, mix(vec3(0.52, 0.645, 0.64) * uCool, a, 0.35 + 0.45 * smoothstep(0.2, 0.5, uHour)), 0.8); }
 `;
 
 const SKY = /* glsl */ `
   varying vec3 vD;
   ${AIR}
-  float ridge(float a, float k, float s) { float x = a * k + s * 13.7, v = 0.0, w = 0.5, c = 1.0; for (int i = 0; i < 5; i++) { float q = 1.0 - abs(noise(vec2(x, s + float(i) * 3.0)) * 2.0 - 1.0); v += q * w * c; c = 0.35 + 0.65 * q; x = x * 2.13 + 5.1; w *= 0.47; } return v; }
+  uniform sampler2D tRidge;
+  float ridge(float a, float n) { return texture2D(tRidge, vec2(a / 6.2831853 + 0.5, (n + 0.5) / 7.0)).r; }
   void main() {
     vec3 d = normalize(vD); float h = length(d.xz), e = d.y / max(h, 1e-4), a = atan(d.x, -d.z);
     vec3 c = air(d);
@@ -107,26 +108,27 @@ const SKY = /* glsl */ `
     vec2 q = vec2(a * 9.0, d.y * 9.0);
     c *= 1.0 + (fbm(q * 0.7) - 0.5) * 0.05 + (noise(q * vec2(2.0, 22.0)) - 0.5) * 0.022;
     // stars: dots of white paint
+    vec3 fw = fwidth(d); float dw = max(fw.x, max(fw.y, fw.z)) * 1.3;
     if (uNight > 0.01 && e > 0.0) {
       vec3 ad = abs(d); vec2 f = ad.y > max(ad.x, ad.z) ? d.xz / ad.y : ad.x > ad.z ? vec2(d.z / ad.x, d.y / ad.x) + 5.0 : vec2(d.x / ad.z, d.y / ad.z) + 11.0;
       float band = fbm(d.xz / (d.y + 0.35) * 2.2 + 5.0), milk = exp(-pow(dot(d, vec3(0.62, 0.45, 0.64)) * 3.2, 2.0));
       c += vec3(0.10, 0.14, 0.16) * milk * smoothstep(0.30, 0.75, band) * uNight;
       for (int k = 0; k < 3; k++) {
         float s = k == 0 ? 34.0 : k == 1 ? 80.0 : 150.0; vec2 g = f * s, i = floor(g), o = vec2(hash(i + 31.0), hash(i + 77.0)) * 0.7 + 0.15; float r = hash(i + float(k) * 101.0), m = k == 0 ? 0.16 : 0.10 + milk * 0.16;
-        if (r < m) { float w = max(fwidth(g.x), fwidth(g.y)), R = (0.030 + 0.05 * r / m) * (k == 0 ? 1.0 : 1.5); float v = smoothstep(R + w, R - w * 0.2, length(g - i - o)) * (k == 0 ? 1.0 : k == 1 ? 0.65 : 0.4) * (0.86 + 0.14 * sin(uTime * 1.7 + r * 900.0)); c = mix(c, mix(vec3(0.98, 0.92, 0.78), vec3(0.74, 0.90, 0.98), hash(i + 5.0)), v * smoothstep(0.2 + r * 2.0, 0.55 + r * 2.0, uNight) * smoothstep(0.02, 0.16, e)); }
+        if (r < m) { float w = s * dw, R = (0.030 + 0.05 * r / m) * (k == 0 ? 1.0 : 1.5); float v = smoothstep(R + w, R - w * 0.2, length(g - i - o)) * (k == 0 ? 1.0 : k == 1 ? 0.65 : 0.4) * (0.86 + 0.14 * sin(uTime * 1.7 + r * 900.0)); c = mix(c, mix(vec3(0.98, 0.92, 0.78), vec3(0.74, 0.90, 0.98), hash(i + 5.0)), v * smoothstep(0.2 + r * 2.0, 0.55 + r * 2.0, uNight) * smoothstep(0.02, 0.16, e)); }
       }
     }
     // ridge behind ridge, each a little darker and bluer
     vec3 far = air(vec3(d.x, 0.10 * h, d.z));
     float up = cameraPosition.y;
-    for (int k = 0; k < 7; k++) {
-      float n = float(k), D = 9000.0 * pow(0.66, n), f = 2.6 + n * 0.5, r = ridge(a, f, n + 1.0);
+    if (e < 0.30) for (int k = 0; k < 7; k++) {
+      float n = float(k), D = 9000.0 * pow(0.66, n), f = 2.6 + n * 0.5, r = ridge(a, n);
       float y = mix(0.190, 0.034, pow(n / 6.0, 1.1)) * (1.0 + (r - 0.60) * (0.26 + 0.20 * n)) + (2.5 - up) / D, m = smoothstep(-0.0008, 0.0012, y - e);
       if (m > 0.0) {
         float t = n / 6.0, under = (y - e) * (9.0 - n * 0.5);
         vec3 col = mix(far * vec3(0.95, 0.97, 1.0), vec3(0.255, 0.415, 0.515) * uCool, 0.08 + 0.84 * t);
         // light from the left on the spurs, and the brush that drew them
-        float w = y - e, side = ridge(a + 0.006, f, n + 1.0) - ridge(a - 0.006, f, n + 1.0), b = mix(noise(vec2(a * 70.0 - w * 190.0, w * 60.0 + n * 9.0)), noise(vec2(a * 70.0 + w * 190.0, w * 60.0 + n * 9.0)), smoothstep(-0.05, 0.05, side)) * 0.55 + fbm(vec2(a * 34.0, w * 90.0 + n * 5.0)) * 0.45;
+        float w = y - e, side = ridge(a + 0.006, n) - ridge(a - 0.006, n), b = mix(noise(vec2(a * 70.0 - w * 190.0, w * 60.0 + n * 9.0)), noise(vec2(a * 70.0 + w * 190.0, w * 60.0 + n * 9.0)), smoothstep(-0.05, 0.05, side)) * 0.55 + fbm(vec2(a * 34.0, w * 90.0 + n * 5.0)) * 0.45;
         float lit = smoothstep(-0.12, 0.16, side * 2.2 / f * 2.6 + (b - 0.5) * 0.55);
         col += (vec3(0.060, 0.072, 0.052) * uWarm * lit - vec3(0.030, 0.030, 0.020) * (1.0 - lit)) * (0.20 + 0.9 * t) * (1.0 - 0.75 * uNight);
         col = mix(col, mix(far, mist(d), 0.6), smoothstep(0.02, 0.42, under + (b - 0.5) * 0.08) * (0.90 - 0.18 * t));
@@ -134,6 +136,7 @@ const SKY = /* glsl */ `
       }
     }
     vec3 low = mist(d) * (1.0 + (fbm(vec2(a * 14.0, e * 20.0)) - 0.5) * 0.10);
+    low += vec3(0.11, 0.10, 0.08) * uCool * smoothstep(0.52, 0.72, fbm(vec2(a * 7.0 + e * 14.0, e * 26.0 - a * 3.0))) * smoothstep(-0.16, -0.05, e);
     c = mix(c, low, smoothstep(0.015, -0.07, e + up * 0.0006 + (fbm(vec2(a * 9.0, 3.0)) - 0.5) * 0.10));
     gl_FragColor = vec4(c, 1.0);
   }`;
@@ -188,9 +191,9 @@ const PAINT = /* glsl */ `
     L = mix(vec3(0.435, 0.505, 0.315), vec3(0.560, 0.565, 0.330), smoothstep(0.35, 0.68, big));
     L = mix(L, vec3(0.655, 0.555, 0.310), low * smoothstep(0.25, 0.75, mid + (st - 0.5) * 0.25) * 0.75);
     L = mix(L, vec3(0.675, 0.460, 0.255), low * smoothstep(0.52, 0.82, mid + (st - 0.5) * 0.35) * 0.45);
-    L = mix(L, vec3(0.315, 0.435, 0.335), smoothstep(22.0, 95.0, w.x) * 0.80 * smoothstep(-40.0, -130.0, w.z) + smoothstep(40.0, 60.0, w.y) * 0.25);
-    L *= 0.90 + 0.20 * smoothstep(0.25, 0.75, st); float s3 = strokes(p * vec2(1.7, 1.3) + 90.0, d * 0.16);
-    L = mix(L, vec3(0.285, 0.335, 0.200), smoothstep(0.64, 0.80, s2 + (mid - 0.5) * 0.35) * 0.65);
+    L = mix(L, vec3(0.270, 0.385, 0.320), smoothstep(12.0, 85.0, w.x + (st - 0.5) * 22.0 + (w.z + 250.0) * -0.10) * 0.92 * smoothstep(-40.0, -130.0, w.z) + smoothstep(40.0, 60.0, w.y) * 0.25);
+    L *= 0.80 + 0.24 * smoothstep(0.25, 0.75, st); float s3 = strokes(p * vec2(1.7, 1.3) + 90.0, d * 0.16);
+    L = mix(L, vec3(0.270, 0.320, 0.190), smoothstep(0.60, 0.72, s2 + (mid - 0.5) * 0.35) * 0.75);
     L = mix(L, vec3(0.745, 0.690, 0.430), smoothstep(0.70, 0.84, st + (big - 0.5) * 0.2) * 0.45);
     S = mix(vec3(0.225, 0.265, 0.215), vec3(0.215, 0.300, 0.315), smoothstep(30.0, 190.0, -w.z));
     L = mix(L, L * vec3(0.66, 0.72, 0.62), smoothstep(0.60, 0.74, s3) * 0.6); L = mix(L, vec3(0.740, 0.700, 0.450), smoothstep(0.38, 0.24, s3) * 0.28); S *= 0.80 + 0.42 * smoothstep(0.25, 0.80, st); S *= 0.88 + 0.24 * s3; S = mix(S, vec3(0.325, 0.385, 0.285), smoothstep(0.66, 0.82, s2) * 0.45);
@@ -255,9 +258,11 @@ const FRAG = /* glsl */ `
       l = smoothstep(0.02, 0.42, nl + (h - 0.5) * 0.35) * lightAt(vW, n, 0.5);
       // the sky finds the upper edges even in the shade
       S += vec3(0.060, 0.085, 0.085) * smoothstep(0.35, 0.9, n.y + (h - 0.5) * 0.4);
+      // in the near shade he is nearly black, with the light of the sky on his left
+      float near = smoothstep(-34.0, -22.0, vW.z) * (1.0 - smoothstep(0.5, 0.7, uHour)); S *= mix(vec3(1.0), vec3(0.62, 0.52, 0.46), near); S += vec3(0.150, 0.135, 0.100) * near * smoothstep(0.35, 0.95, -n.x * 0.8 + n.y * 0.5 + (h - 0.5) * 0.9);
     } else if (k == 4) {
       vec3 f = normalize(cross(dFdx(vW), dFdy(vW))); if (dot(f, v) > 0.0) f = -f; n = normalize(mix(n, f, 0.55)); nl = dot(n, uSun);
-      vec2 b = vec2(dot(vW.xz, vec2(0.8, 0.6)) + vW.y * 0.5, vW.y * 1.1 - vW.x * 0.35); float h = strokes(b * 2.6, d * 0.45), crack = strokes(b.yx * 2.3 + 9.0, d * 0.5);
+      vec2 b = vec2(dot(vW.xz, vec2(0.8, 0.6)) + vW.y * 0.5, vW.y * 1.1 - vW.x * 0.35); float h = strokes(b * 3.4, d * 0.34), crack = strokes(b.yx * 3.4 + 9.0, d * 0.34);
       L = mix(vec3(0.520, 0.600, 0.570), vec3(0.690, 0.680, 0.570), big) * (0.74 + 0.46 * h); S = mix(vec3(0.185, 0.265, 0.305), vec3(0.290, 0.400, 0.420), smoothstep(0.3, 0.8, h)) * (0.9 + 0.3 * max(n.y, 0.0));
       float ink = smoothstep(0.68, 0.80, crack) * 0.6; L *= (1.0 - ink) * vC; S *= (1.0 - ink * 0.7) * vC;
       L = mix(L, vec3(0.42, 0.47, 0.29), smoothstep(0.62, 0.9, n.y) * smoothstep(0.5, 0.65, big) * 0.6);
@@ -344,9 +349,21 @@ const GRASS_FRAG = /* glsl */ `
 
 export const material = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide });
 
+/** Seven ridges all the way round, as heights 0..1 in the rows of a picture. */
+function ridges(): THREE.DataTexture {
+  const W = 4096, out = new Uint16Array(W * 7);
+  for (let k = 0; k < 7; k++) for (let i = 0; i < W; i++) {
+    let v = 0, w = 0.5, c = 1;
+    for (let o = 0; o < 6; o++) { const n = (16 + k * 3) * 2 ** o, q = 1 - Math.abs(valueNoise((i / W) * n, 0, 100 + k * 9 + o, n) * 2 - 1); v += q * w * c; c = 0.35 + 0.65 * q; w *= 0.47; }
+    out[k * W + i] = THREE.DataUtils.toHalfFloat(v);
+  }
+  const t = new THREE.DataTexture(out, W, 7, THREE.RedFormat, THREE.HalfFloatType); t.wrapS = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+  return t;
+}
+
 export function sky(): THREE.Mesh {
-  const m = new THREE.Mesh(skyTriangle(), new THREE.ShaderMaterial({ uniforms: U, vertexShader: SKY_VERTEX, fragmentShader: SKY, depthTest: false, depthWrite: false }));
-  m.frustumCulled = false; m.renderOrder = -10; return m;
+  const m = new THREE.Mesh(skyTriangle(), new THREE.ShaderMaterial({ uniforms: { ...U, tRidge: { value: ridges() } }, vertexShader: SKY_VERTEX, fragmentShader: SKY, depthWrite: false }));
+  m.frustumCulled = false; m.renderOrder = 5; return m;
 }
 
 export function hillside(): THREE.Mesh {
@@ -372,7 +389,7 @@ export function spark(color: number, size: number, rays = 1): { mesh: THREE.Mesh
   const a = { value: 0 }, fill = { value: 0 };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms: { uA: a, uFill: fill, uC: { value: new THREE.Color(color) }, uS: { value: size }, uRays: { value: rays } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: 'varying vec2 vP; uniform float uS, uA; void main() { vP = position.xy; vec4 v = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); float d = -v.z; v.xyz *= 1.0 - min(0.5, 0.6 / d); v.xy += position.xy * uS * (0.6 + 0.4 * uA) * (0.6 + d * 0.028) / projectionMatrix[1][1] * 2.7; gl_Position = projectionMatrix * v; }',
+    vertexShader: 'varying vec2 vP; uniform float uS, uA; void main() { vP = position.xy; vec4 v = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); float d = -v.z; v.xyz *= 1.0 - min(0.5, 0.6 / d); v.xy += position.xy * uS * (0.6 + 0.4 * uA) * (0.6 + d * 0.075) / projectionMatrix[1][1] * 2.7; gl_Position = projectionMatrix * v; }',
     fragmentShader: `varying vec2 vP; uniform float uA, uFill, uRays; uniform vec3 uC; void main() { float r = length(vP), w = fwidth(r), core = exp(-r * r * 60.0) * 1.6, ray = (exp(-abs(vP.x) * 46.0) + exp(-abs(vP.y) * 46.0)) * pow(max(0.0, 1.0 - r), 2.5) * uRays, halo = exp(-r * 5.5) * 0.32 * (1.0 - r);
       float ang = atan(vP.x, vP.y) / 6.2831853 + 0.5, ring = smoothstep(0.022 + w, 0.022, abs(r - 0.62)) * (step(ang, uFill) * 0.9) * step(0.001, uFill);
       gl_FragColor = vec4(uC * (core + ray + halo + ring) * uA * smoothstep(1.0, 0.9, r), 1.0); }`,

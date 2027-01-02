@@ -180,10 +180,10 @@ export function plant(kit: Kit, hill: Hill): { still: THREE.Object3D[]; shell: T
   for (const [x, z, s] of [[-76, -322, 0.4], [-84, -318, 0.34], [-92, -322, 0.4], [-69, -318, 0.3]] as const) crags[1].push(place(x, ground(x, z), z, dice(), s));
   const tree = (x: number, z: number, h: number, i: number) => { firs[i % 3].push(place(x, ground(x, z) - 0.1, z, dice() * 6.3, h, h * (0.9 + dice() * 0.25))); if (h > 1.5) hill.posts.push({ x, z, r: 0.25, top: ground(x, z) + h }); };
   FIRS.forEach(([x, z, h], i) => tree(x, z, h, i));
-  for (let i = 0, n = 0; i < 9000 && n < 520; i++) {
+  for (let i = 0, n = 0; i < 14000 && n < 720; i++) {
     const x = -140 + dice() * 370, z = -425 + dice() * 150, r = Math.hypot(x - HOUSE.x, z - HOUSE.z), a = Math.atan2(x - HOUSE.x, z - HOUSE.z), y = ground(x, z);
     if (y < 2 || r < SKIRT.r1 + 1.5 || !clear(x, z)) continue;
-    const foot = smoothstep(16, 2, r - SKIRT.r1) * smoothstep(-0.42, -0.34, a), ridge = x > 62 ? 0.5 * smoothstep(-330, -350, z) + 0.12 : 0, shoulder = x < -50 ? smoothstep(-300, -318, z) * 0.7 : 0;
+    const foot = smoothstep(16, 2, r - SKIRT.r1) * smoothstep(-0.42, -0.34, a) * 1.5, ridge = x > 62 ? 0.7 * smoothstep(-330, -350, z) + 0.12 : 0, shoulder = x < -50 ? smoothstep(-300, -318, z) * 0.7 : 0;
     if (dice() < Math.max(foot, ridge, shoulder)) { tree(x, z, 3 + dice() ** 1.5 * 6, n); n++; }
   }
   const still: THREE.Object3D[] = ['house', 'round', 'room', 'mount'].map((n) => kit.part(n)), at = (o: THREE.Object3D, y = 0) => o.position.set(HOUSE.x, y, HOUSE.z);

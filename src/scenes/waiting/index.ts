@@ -44,8 +44,8 @@ export const waiting: SceneDef = {
     desk.position.copy(polar(DESK.a, DESK.r - 1.5, ROOF.y)); desk.rotation.y = DESK.a; staff.position.copy(polar(DESK.a + 0.27, DESK.r - 1.3, ROOF.y + 0.95)); staff.rotation.set(-0.2, DESK.a, 0.12);
     hill.posts.push({ x: desk.position.x, z: desk.position.z, r: 1.0, top: 200 });
     const lenses = LENSES.map(([x, z], i) => { const g = kit.part('lens'); g.position.set(x, ground(x, z) + 0.24, z); g.rotation.set(-0.5, 0.4 + i, 0.2); return g; }), fitted = [-1, 0, 1].map((i) => { const g = kit.part('lens'); g.position.set(i * 0.78, 1.62, -0.1); desk.add(g); return g; });
-    const own = LENSES.map(([x, z]) => hourAt(ground(x, z))), sparks = LENSES.map(([x, z]) => { const s = spark(0xfff0c4, 0.30); s.mesh.position.set(x, ground(x, z) + 0.34, z); return s; });
-    const beacon = spark(0xfff2cf, 1.5), stars = STARS.map(() => spark(0xfff4d8, 1.1)), lensView = eyepiece();
+    const own = LENSES.map(([x, z]) => hourAt(ground(x, z))), sparks = LENSES.map(([x, z]) => { const s = spark(0xfff0c4, 0.42); s.mesh.position.set(x, ground(x, z) + 0.34, z); return s; });
+    const beacon = spark(0xfff2cf, 0.58), stars = STARS.map(() => spark(0xfff4d8, 0.5)), lensView = eyepiece();
     const motes = drift({ count: 220, size: 30, velocity: [0.5, 0.10, -0.2], color: 0xfff0c0, px: 2.6, opacity: 0.35 });
     scene.add(sky(), land, ...still, shell, pivot, desk, staff, ...lenses, blades.mesh, you.group, other.group, dog.group, late.group, motes.points, beacon.mesh, ...sparks.map((s) => s.mesh), ...stars.map((s) => s.mesh), lensView.mesh);
     const shadows = new Shadows(ctx.renderer, scene, new Set<THREE.Object3D>([land, ...still, shell, pivot]));
@@ -136,9 +136,9 @@ export const waiting: SceneDef = {
       },
       update(dt, t, active) {
         audible = active && mode === 'walk'; since += active ? dt : 0;
-        if (active && opening && mode === 'walk') {
+        if (active && mode === 'walk') {
           if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'ArrowDown'].some((k) => input.keys.has(k))) opening = false;
-          if (since > 3.4 && !seen) { seen = true; hello = 3.6; caption('A light, up there. You raise a hand to it. You could not say why.', 7); }
+          if (since > 3.4 && !seen && player.pos.z > -40) { seen = true; hello = 3.6; caption('A light, up there. You raise a hand to it. You could not say why.', 7); }
         }
         if (!opening) blend = Math.min(1, blend + dt / 2.6);
         hello = Math.max(0, hello - dt);
@@ -166,8 +166,8 @@ export const waiting: SceneDef = {
         dog.group.position.set(gx + hx, ground(gx + hx, gz + hz) + 0.02, gz + hz); dog.face(nx - ox, nz - oz, 1 - Math.exp(-5 * dt)); dog.update(dt, t, pace);
 
         // lenses, each at its hour
-        sparks.forEach((q, i) => { const on = tool.found[i] ? 0 : glint(hour, own[i]); q.a.value = mode === 'walk' ? on * (0.72 + 0.28 * Math.sin(t * 2.3 + i * 2) * Math.sin(t * 5.1)) : 0; q.mesh.visible = q.a.value > 0.01; lenses[i].visible = !tool.found[i]; fitted[i].visible = tool.ready; });
-        const flash = opening || blend < 1 ? smoothstep(2.6, 3.4, since) * smoothstep(7.5, 5.2, since) : 0;
+        sparks.forEach((q, i) => { const on = tool.found[i] ? 0 : glint(hour, own[i]); q.a.value = mode === 'walk' ? on * (0.72 + 0.28 * Math.sin(t * 2.3 + i * 2) * Math.sin(t * 5.1)) : 0; q.mesh.visible = q.a.value > 0.01; q.mesh.position.y = ground(LENSES[i][0], LENSES[i][1]) + 0.34 + clamp((Math.hypot(player.pos.x - LENSES[i][0], player.pos.z - LENSES[i][1]) - 5) * 0.085, 0, 7); lenses[i].visible = !tool.found[i]; fitted[i].visible = tool.ready; });
+        const flash = player.pos.z > -60 ? smoothstep(2.6, 3.4, since) * smoothstep(7.5, 5.2, since) : 0;
         beacon.a.value = mode === 'walk' ? flash : 0; beacon.mesh.visible = beacon.a.value > 0.01; beacon.mesh.position.set(HOUSE.x - 9, 146, HOUSE.z + 24);
 
         // the dome turns to the sky over the start and opens; then it goes with the telescope

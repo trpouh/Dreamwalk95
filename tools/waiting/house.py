@@ -130,7 +130,7 @@ def house(p):
         for x in (-w / 2, w / 2 - .5):
             o.append(box(x, y, l - .6, x + .5, y + h, l, WALL, 0, (1.0, 1, .97)).move(0, 0, r).turn('y', a))
     # mast
-    o += [sweep([(-20, 113, -26), (-20, 150, -26)], [(.32, .32), (.13, .13)], 6, PAINT, 8, col=(.72, .74, .68)), sweep([(-20, 149, -26), (-20, 164, -26)], .09, 5, PAINT, col=(.80, .80, .74))]
+    o += [sweep([(-20, 113, -26), (-20, 150, -26)], [(.45, .45), (.24, .24)], 6, PAINT, 8, col=(.72, .74, .68)), sweep([(-20, 149, -26), (-20, 164, -26)], .17, 5, PAINT, col=(.80, .80, .74))]
     for y in (122, 131, 140):
         o.append(box(-21.2, y, -26.1, -18.8, y + .14, -25.9, PAINT, 0, (.6, .62, .6)))
     # the vault on the roof: an arch with a round back
@@ -147,7 +147,7 @@ def house(p):
     k.append(skin([c, c * A(.90, 1, 1) + A(0, -.6, 0)], WALL, False, False, (1.2, 1.15, 1.05), False))
     k.append(skin([c * A(.90, 1, 1) + A(0, -.6, 0), c * A(.90, 1, 1) + A(0, -.6, -.7)], WALL, False, False, (.5, .5, .5), False))
     va = V['a']
-    o += [q.turn('y', .85).move(math.sin(va) * V['r'], 0, math.cos(va) * V['r']) for q in k]
+    o += [q.turn('y', -.30).move(math.sin(va) * V['r'], 0, math.cos(va) * V['r']) for q in k]
     # small things that say how large it is: vents, tanks, rails
     d = np.random.default_rng(4)
     for r0, r1, y, n in ((T1['r0'], T1['r1'], T1['y'], 10), (B['r0'], B['r1'], B['y'], 9)):
