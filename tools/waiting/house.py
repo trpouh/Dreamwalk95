@@ -13,7 +13,7 @@ def polar(a, r, y):
 
 def band(r0, y0, r1, y1, a0=-math.pi, a1=math.pi, kind=WALL, col=None, seed=0, back=False):
     """One strip of a round wall, or a round floor; uv in metres."""
-    n = max(2, int(abs(a1 - a0) * max(r0, r1) / 3.2) + 1)
+    n = max(2, int(abs(a1 - a0) * max(r0, r1) / (3.2 if max(r0, r1) > 30 else .9)) + 1)
     a = np.linspace(a0, a1, n)
     rows = [polar(a, r0, y0), polar(a, r1, y1)]
     r = max(r0, r1)

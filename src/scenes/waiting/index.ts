@@ -25,6 +25,8 @@ import type { GameScene, SceneContext, SceneDef } from '../types';
 /** Three stars for the telescope: left or right of the start, and height, in radians. */
 const STARS = [[0.34, 0.52], [-0.42, 0.86], [0.10, 1.10]] as const, SCOPE_Y = 131, NEAR = 0.034;
 const WIDE = 9, CLOSE = 0.62;
+/** Which way the slit looks at first, and when it is open: over the desk, where you see it. */
+const SHUT = 4.6, OPEN = 2.52;
 const polar = (a: number, r: number, y: number) => new THREE.Vector3(HOUSE.x + Math.sin(a) * r, y, HOUSE.z + Math.cos(a) * r);
 const turned = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 type Mode = 'walk' | 'scope' | 'sink' | 'look';
@@ -43,13 +45,13 @@ export const waiting: SceneDef = {
     hill.posts.push({ x: desk.position.x, z: desk.position.z, r: 1.0, top: 200 });
     const lenses = LENSES.map(([x, z], i) => { const g = kit.part('lens'); g.position.set(x, ground(x, z) + 0.24, z); g.rotation.set(-0.5, 0.4 + i, 0.2); return g; }), fitted = [-1, 0, 1].map((i) => { const g = kit.part('lens'); g.position.set(i * 0.78, 1.62, -0.1); desk.add(g); return g; });
     const own = LENSES.map(([x, z]) => hourAt(ground(x, z))), sparks = LENSES.map(([x, z]) => { const s = spark(0xfff0c4, 0.30); s.mesh.position.set(x, ground(x, z) + 0.34, z); return s; });
-    const beacon = spark(0xfff2cf, 1.5), stars = STARS.map(() => spark(0xfff4d8, 0.05)), lensView = eyepiece();
+    const beacon = spark(0xfff2cf, 1.5), stars = STARS.map(() => spark(0xfff4d8, 1.1)), lensView = eyepiece();
     const motes = drift({ count: 220, size: 30, velocity: [0.5, 0.10, -0.2], color: 0xfff0c0, px: 2.6, opacity: 0.35 });
     scene.add(sky(), land, ...still, shell, pivot, desk, staff, ...lenses, blades.mesh, you.group, other.group, dog.group, late.group, motes.points, beacon.mesh, ...sparks.map((s) => s.mesh), ...stars.map((s) => s.mesh), lensView.mesh);
     const shadows = new Shadows(ctx.renderer, scene, new Set<THREE.Object3D>([land, ...still, shell, pivot]));
     const player = new Player(camera, hill, { walk: 4.2, sprint: 7.6, jump: 4.6, eye: 1.6, smoothSteps: true }), tool = new Instrument(3, 3);
 
-    let mode: Mode = 'walk', opening = true, blend = 0, since = 0, hour = 0, seen = false, audible = false, told = 0, busy = false, away = 0, dogAt = 0, done = false, sinking = 0, aim = { az: 0, el: 0, va: 0, ve: 0 }, from = { az: 0, el: 0 }, fov = WIDE, scopeOn = 0, hello = 0, turnDome = 2.6;
+    let mode: Mode = 'walk', opening = true, blend = 0, since = 0, hour = 0, seen = false, audible = false, told = 0, busy = false, away = 0, dogAt = 0, done = false, sinking = 0, aim = { az: 0, el: 0, va: 0, ve: 0 }, from = { az: 0, el: 0 }, fov = WIDE, scopeOn = 0, hello = 0, turnDome = SHUT, rumble = 0;
     const eye = new THREE.Vector3(), look = new THREE.Vector3(), last = new THREE.Vector3(), dir = new THREE.Vector3();
     const inDome = () => player.pos.y > ROOF.y - 1 && Math.hypot(player.pos.x - HOUSE.x, player.pos.z - HOUSE.z) < DOME.r;
     const nearLens = () => LENSES.findIndex(([x, z], i) => !tool.found[i] && Math.hypot(player.pos.x - x, player.pos.z - z) < 2.3);
@@ -92,7 +94,7 @@ export const waiting: SceneDef = {
       camera.position.set(HOUSE.x, SCOPE_Y, HOUSE.z); camera.rotation.set(aim.el, Math.PI + aim.az, 0, 'YXZ');
       if (Math.abs(fov - camera.fov) > 1e-4) { camera.fov = fov; camera.updateProjectionMatrix(); }
     };
-    const enterScope = () => { busy = true; ctx.fade(() => { busy = false; mode = 'scope'; aim = { az: 0, el: 0.40, va: 0, ve: 0 }; fov = WIDE; scopeOn = 1; tell(); caption('Hold each of the pulsing stars in the middle', 6); }, 0.7); };
+    const enterScope = () => { busy = true; ctx.fade(() => { busy = false; mode = 'scope'; aim = { az: 0, el: 0.40, va: 0, ve: 0 }; fov = WIDE; scopeOn = 1; tell(); }, 0.7); };
     const leaveScope = () => { busy = true; ctx.fade(() => { busy = false; mode = 'walk'; scopeOn = 0; caption(''); camera.fov = 50; camera.updateProjectionMatrix(); tell(); }, 0.9); };
 
     return {
@@ -104,7 +106,7 @@ export const waiting: SceneDef = {
         if (tool.ready) return tool.open < 1 ? 'The dome is turning' : 'Look through the telescope';
         return tool.count < 3 ? `Find three lenses on the hill. Each shines only at its own hour  ·  ${tool.count} of 3` : 'Carry the lenses up to the great dome';
       },
-      post: { grain: 0, fringe: 0, vignette: 0.22, tv: 0, bloom: 0.12, film: 0.55, oil: 0.55 },
+      post: { grain: 0, fringe: 0, vignette: 0.14, tv: 0, bloom: 0.12, film: 0.55, oil: 0.55 },
       music: 'waiting',
       loading: kit.ready,
       debug: {
@@ -112,7 +114,7 @@ export const waiting: SceneDef = {
         teleport(x: number, y: number, z: number, yaw = 0, pitch = 0) { opening = false; blend = 1; player.spawn(new THREE.Vector3(x, y - 50, z), new THREE.Vector3(x - Math.sin(yaw), 0, z - Math.cos(yaw)), pitch); hour = hourAt(player.pos.y); follow(0, true); },
       },
       enter() {
-        tool.reset(); mode = 'walk'; opening = true; done = seen = busy = false; blend = since = hour = sinking = scopeOn = hello = 0; turnDome = 2.6;
+        tool.reset(); mode = 'walk'; opening = true; done = seen = busy = false; blend = since = hour = sinking = scopeOn = hello = 0; turnDome = SHUT; rumble = 0;
         player.spawn(new THREE.Vector3(START.x, 0, START.z), new THREE.Vector3(START.x, 0, START.z - 10), 0.06);
         you.yaw = other.yaw = late.yaw = 0; dogAt = trail.near(-4.2, -31, true).s; late.group.visible = false; staff.visible = false;
         setHour(0); shadows.update(0, true); follow(0, true); last.copy(player.pos);
@@ -130,7 +132,7 @@ export const waiting: SceneDef = {
         const i = nearLens();
         if (i >= 0) { tool.take(i); ring([74, 78, 83 + i], 0.28); if (i >= 0 && tool.count === 1) caption('The light goes out of it in your hand. It is heavier than it looks.', 6); return; }
         if (!nearDesk()) return;
-        if (tool.fit()) { ring([62, 69, 74, 78, 81], 0.24, 0.5); slide(ctx.audio, 7.5); } else if (tool.ready && tool.open >= 1) enterScope();
+        if (tool.fit()) { ring([62, 69, 74, 78, 81], 0.24, 0.5); } else if (tool.ready && tool.open >= 1) enterScope();
       },
       update(dt, t, active) {
         audible = active && mode === 'walk'; since += active ? dt : 0;
@@ -170,8 +172,8 @@ export const waiting: SceneDef = {
 
         // the dome turns to the sky over the start and opens; then it goes with the telescope
         const turning = smoothstep(0, 0.62, tool.open), opens = smoothstep(0.55, 1, tool.open);
-        turnDome = mode === 'walk' ? 2.6 * (1 - turning) : aim.az; shell.rotation.y = turnDome; shutters[0].position.x = -5.1 * opens; shutters[1].position.x = 5.1 * opens;
-        shell.visible = pivot.visible = mode === 'walk'; tube.rotation.set(-lerp(0.12, 0.62, turning), 2.6 * (1 - turning), 0);
+        turnDome = mode === 'walk' ? lerp(SHUT, OPEN, turning) : aim.az; if (tool.ready && audible && rumble < 4 && tool.open > rumble * 0.25) { rumble++; slide(ctx.audio, 1.8); } shell.rotation.y = turnDome; shutters[0].position.x = -5.1 * opens; shutters[1].position.x = 5.1 * opens;
+        shell.visible = pivot.visible = mode === 'walk'; tube.rotation.set(-lerp(0.12, 0.62, turning), turnDome, 0);
 
         if (mode === 'scope' && !busy && active) {
           const [mx, my] = input.consumeMouse(), k = 0.00042 * settings.sensitivity, key = (a: string, b: string) => (input.keys.has(a) || input.keys.has(b) ? 1 : 0);
@@ -197,7 +199,7 @@ export const waiting: SceneDef = {
         late.group.visible = mode === 'sink' || mode === 'look';
         if (late.group.visible) {
           const q = mode === 'look' ? 1 : clamp((sinking - 13) / 8, 0, 1), z = lerp(9.5, START.z, q), x = lerp(-2.7, START.x, q);
-          late.group.position.set(x, ground(x, z) + 0.02, z); late.yaw = 0; late.group.rotation.y = 0; late.wave = mode === 'look' ? smoothstep(2.2, 3.2, sinking) * smoothstep(12.5, 11, sinking) : 0; late.update(dt, t, q > 0 && q < 1 ? 1.25 : 0, true);
+          late.group.position.set(x, ground(x, z) + 0.02, z); late.yaw = 0; late.group.rotation.y = 0; late.wave = mode === 'look' ? smoothstep(2.2, 3.2, sinking) * smoothstep(12.5, 11, sinking) : 0; late.up = mode === 'look' ? smoothstep(1, 2.4, sinking) : 0; late.update(dt, t, q > 0 && q < 1 ? 1.25 : 0, true);
         }
         if (mode === 'walk') follow(dt); else through();
         scopeOn = mode === 'walk' ? 0 : 1; lensView.mesh.visible = mode !== 'walk'; lensView.u.uOn.value = scopeOn; lensView.u.uAspect.value = camera.aspect;
@@ -205,7 +207,7 @@ export const waiting: SceneDef = {
         stars.forEach((q, i) => { const live = mode === 'scope' || mode === 'sink', got = tool.held[i] >= HOLD, v = starDir(i), a = v.angleTo(dir); q.mesh.visible = live; q.mesh.position.copy(camera.position).addScaledVector(v, 60); q.a.value = (got ? 0.8 : 0.72 + 0.34 * Math.sin(t * 3.1 + i * 1.9)) * (mode === 'sink' ? smoothstep(6, 1, sinking) : 1); q.fill.value = got ? 1 : tool.held[i] / HOLD; if (!got && a < gap) { gap = a; best = i; } });
         const h = lensView.u.uHint.value; if (mode === 'scope' && best >= 0) { const x = -turned(aim.az, STARS[best][0]) * Math.cos(aim.el), y = STARS[best][1] - aim.el, l = Math.hypot(x, y) || 1; h.set(x / l, y / l, smoothstep(0.05, 0.11, gap) * (0.55 + 0.25 * Math.sin(t * 3))); } else h.z = 0;
 
-        U.uTime.value = t; blades.eye.set(mode === 'walk' ? camera.position.x : START.x, 0, mode === 'walk' ? camera.position.z - 14 * Math.cos(player.yaw) : START.z); if (mode === 'walk') blades.eye.x -= 14 * Math.sin(player.yaw); blades.mesh.visible = mode !== 'walk' || player.pos.y < SKIRT.y + 2;
+        U.uTime.value = t; U.uNear.value = mode === 'walk' ? 1 : Math.max(0.02, camera.fov / 50); blades.eye.set(mode === 'walk' ? camera.position.x : START.x, 0, mode === 'walk' ? camera.position.z - 14 * Math.cos(player.yaw) : START.z); if (mode === 'walk') blades.eye.x -= 14 * Math.sin(player.yaw); blades.mesh.visible = mode !== 'walk' || player.pos.y < SKIRT.y + 2;
         const f = U.uFeet.value, main = late.group.visible ? late.group.position : player.pos; f[0].set(main.x, main.y, main.z, 1.78); f[1].set(ox, gone ? -999 : other.group.position.y, oz, 1.85); f[2].set(dog.group.position.x, gone ? -999 : dog.group.position.y, dog.group.position.z, 0.75);
         motes.points.visible = mode === 'walk' && hour < 0.6 && player.pos.y < SKIRT.y; motes.update(camera, t); shadows.update(dt);
         if (active && t - told > 0.5) { told = t; tell(); }

@@ -11,6 +11,8 @@ export class Walker {
   yaw = 0;
   /** 0..1: a hand goes up. */
   wave = 0;
+  /** Leans back to look at something high. */
+  up = 0;
   onStep: (() => void) | null = null;
   private top = new THREE.Group();
   private legs: { hip: THREE.Group; knee: THREE.Group; s: number }[] = [];
@@ -29,7 +31,7 @@ export class Walker {
       shoulder.rotation.order = elbow.rotation.order = 'ZXY';
     }
     this.stick = part('stick');
-    this.group.add(this.top, this.stick);
+    this.group.add(this.top, this.stick); this.group.scale.set(1.1, 1, 1.1);
   }
 
   update(dt: number, time: number, speed: number, ground: boolean, slope = 0): void {
@@ -43,7 +45,7 @@ export class Walker {
     const breath = Math.sin(time * 1.5) * 0.012;
     for (const a of this.arms) {
       const right = a.s > 0;
-      if (right && this.wave > 0.02) { ease(a.shoulder, 0.25, 0, 2.55 * this.wave, k * 0.5); ease(a.elbow, 0.35 + 0.1 * Math.sin(time * 2.4), 0, 0.22 * Math.sin(time * 2.1) * this.wave, k); continue; }
+      if (right && this.wave > 0.02) { ease(a.shoulder, 0.35, 0, 1.75 * this.wave, k * 0.5); ease(a.elbow, 0.25, 0, (0.95 + 0.16 * Math.sin(time * 2.1)) * this.wave, k); continue; }
       // the right hand keeps the stick, the left one swings
       const swing = -a.s * s * q * (right ? 0.34 : 0.5);
       ease(a.shoulder, right ? 0.42 + swing : swing + breath, 0, a.s * (right ? 0.20 : 0.11), k); ease(a.elbow, right ? (this.who === 'other' ? 0.95 : 0.50) : 0.16 + 0.35 * fast * q + Math.max(0, swing) * 0.5, 0, 0, k);
@@ -51,9 +53,9 @@ export class Walker {
     // the stick goes from the hand to the ground a little ahead
     const arm = this.arms[1], up = arm.shoulder.rotation.x, low = up + arm.elbow.rotation.x, reach = this.who === 'other' ? 0.3 : 0;
     this.stick.visible = this.wave < 0.5;
-    this.stick.position.set(0.215 + Math.sin(0.2) * 0.58, 1.42 - Math.cos(up) * 0.29 - Math.cos(low) * 0.30 + Math.abs(c) * 0.02 * q + reach * 0.1, -Math.sin(up) * 0.29 - Math.sin(low) * 0.30);
+    this.stick.position.set(0.215 + Math.sin(0.2) * 0.58, 1.42 - Math.cos(up) * 0.29 - Math.cos(low) * 0.31 + Math.abs(c) * 0.02 * q + reach * 0.1, -Math.sin(up) * 0.29 - Math.sin(low) * 0.31 - 0.045);
     this.stick.rotation.set(-0.10 - s * 0.36 * q, 0, 0.05);
-    this.top.rotation.x += (-0.045 - 0.05 * q - fast * 0.12 * q - slope * 0.16 * q - this.top.rotation.x) * k; this.top.rotation.y = s * 0.05 * q; this.top.position.y = Math.abs(c) * 0.03 * q - 0.015 + breath * 0.3;
+    this.top.rotation.x += (-0.045 + 0.20 * this.up - 0.05 * q - fast * 0.12 * q - slope * 0.16 * q - this.top.rotation.x) * k; this.top.rotation.y = s * 0.05 * q; this.top.position.y = Math.abs(c) * 0.03 * q - 0.015 + breath * 0.3;
   }
   face(x: number, z: number, k: number): void { this.yaw = towards(this.yaw, Math.atan2(-x, -z), k); this.group.rotation.y = this.yaw; }
 }

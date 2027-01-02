@@ -55,12 +55,12 @@ function bare(x: number, z: number): number {
   best += (fbm(x * 0.07 + 40, z * 0.07 + 40, 4, 5) - 0.5) * 13;
   const k = clamp(0.5 + (best - h) / 16, 0, 1); h = lerp(h, best, k) + k * (1 - k) * 4;
   // where he stands at first: a rise with a bank on its left, and a higher hill behind
-  h += 4 * smoothstep(-33, -4, z) * smoothstep(70, 30, Math.abs(x)) + 2.9 * smoothstep(-4.3, -13, x) * smoothstep(-22, -3, z) * smoothstep(-90, -40, x) + 16 * smoothstep(14, 46, z);
+  h += 4 * smoothstep(-27, -2, z) * smoothstep(70, 30, Math.abs(x)) + 2.3 * smoothstep(-4.3, -14, x) * smoothstep(-22, -3, z) * smoothstep(-90, -40, x) + 13 * smoothstep(13, 27, z) - 45 * smoothstep(27, 40, z);
   return h + (fbm(x * 0.022 + 9, z * 0.022 + 9, 3, 2) - 0.5) * 5 * smoothstep(-20, -70, z) * smoothstep(4, 40, dz);
 }
 function raw(x: number, z: number): number {
   const p = trail.near(x, z), b = bare(x, z), rough = (fbm(x * 0.16 + 70, z * 0.16 + 70, 3, 8) - 0.5) * 0.9;
-  const near = smoothstep(p.w + 4, p.w, p.d); let h = b + rough * (1 - near); if (near > 0) { const [px, pz] = trail.point(p.s); h = lerp(h, bare(px, pz), near * 0.85); }
+  const near = smoothstep(p.w + 7, p.w, p.d); let h = b + rough * (1 - near); if (near > 0) { const [px, pz] = trail.point(p.s); h = lerp(h, bare(px, pz), near * 0.85); }
   // it meets the building under its edge
   const r = Math.hypot(x - HOUSE.x, z - HOUSE.z), a = Math.atan2(x - HOUSE.x, z - HOUSE.z);
   if (r < SKIRT.r1 + 14) h = Math.min(h, SKIRT.y - 0.5);
@@ -166,7 +166,7 @@ const place = (x: number, y: number, z: number, turn: number, w: number, h = w) 
 /** Everything from Blender that stands still. Returns what throws shadows. */
 export function plant(kit: Kit, hill: Hill): { still: THREE.Object3D[]; shell: THREE.Group; shutters: THREE.Group[] } {
   const dice = rng(21), rocks: THREE.Matrix4[][] = [[], [], [], [], []], firs: THREE.Matrix4[][] = [[], [], []], crags: THREE.Matrix4[][] = [[], [], []];
-  const stone = (x: number, z: number, s: number, k: number, solid = true) => { rocks[k].push(place(x, ground(x, z) - s * 0.10, z, dice() * 6.3, s, s * (0.8 + dice() * 0.4))); if (solid) hill.posts.push({ x, z, r: s * 0.85, top: ground(x, z) + s * 0.5 }); };
+  const stone = (x: number, z: number, s: number, k: number, solid = true) => { rocks[k].push(place(x, ground(x, z) - s * 0.10, z, dice() * 6.3, s, s * (0.8 + dice() * 0.4))); if (solid && trail.near(x, z).d > s * 0.85 + 1.2 && spur.near(x, z).d > s * 0.85 + 0.8) hill.posts.push({ x, z, r: s * 0.85, top: ground(x, z) + s * 0.5 }); };
   for (const [x, z, s, k] of ROCKS) stone(x, z, s, k);
   const clear = (x: number, z: number) => trail.near(x, z).d > 4 && spur.near(x, z).d > 3 && Math.hypot(x - HOUSE.x, z - HOUSE.z) > SKIRT.r1 + 2;
   // stones lie in strings, as if they had slid

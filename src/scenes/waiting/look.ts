@@ -20,6 +20,8 @@ export const U = {
   uTop: { value: c3(0, 0, 0) }, uLow: { value: c3(0, 0, 0) }, uGlow: { value: c3(0, 0, 0) }, uNight: { value: 0 },
   /** The shadow of the country behind you climbs the hill after you. */
   uDusk: { value: -20 },
+  /** Through the telescope the brush has to be as fine as from close by. */
+  uNear: { value: 1 },
   uFeet: { value: [new THREE.Vector4(0, -99, 0, 1), new THREE.Vector4(0, -99, 0, 1), new THREE.Vector4(0, -99, 0, 1)] },
   uAxis: { value: c3(HOUSE.x, ROOF.y + DOME.wall, HOUSE.z) },
   tPath: { value: null as THREE.Texture | null }, tSun: { value: null as THREE.Texture | null }, uSunMat: { value: new THREE.Matrix4() }, uSunBias: { value: 0.2 },
@@ -31,9 +33,9 @@ const DAY: readonly (readonly [number, THREE.Vector3, THREE.Vector3, THREE.Vecto
   [0.22, c3(0.330, 0.540, 0.590), c3(0.490, 0.630, 0.620), c3(0.26, 0.14, 0.02), c3(1.06, 0.94, 0.80), c3(0.96, 0.95, 1.0)],
   [0.38, c3(0.245, 0.400, 0.490), c3(0.560, 0.530, 0.490), c3(0.40, 0.14, -0.05), c3(1.10, 0.76, 0.52), c3(0.80, 0.80, 0.94)],
   [0.5, c3(0.155, 0.270, 0.375), c3(0.430, 0.385, 0.430), c3(0.46, 0.13, -0.10), c3(1.05, 0.58, 0.40), c3(0.62, 0.64, 0.82)],
-  [0.62, c3(0.080, 0.155, 0.250), c3(0.215, 0.265, 0.370), c3(0.26, 0.07, -0.02), c3(0.50, 0.55, 0.66), c3(0.42, 0.48, 0.66)],
-  [0.78, c3(0.038, 0.085, 0.155), c3(0.095, 0.170, 0.250), c3(0.05, 0.02, 0.00), c3(0.46, 0.58, 0.68), c3(0.26, 0.34, 0.48)],
-  [1, c3(0.022, 0.052, 0.105), c3(0.070, 0.135, 0.205), c3(0, 0, 0), c3(0.44, 0.58, 0.68), c3(0.20, 0.28, 0.40)],
+  [0.62, c3(0.080, 0.155, 0.250), c3(0.215, 0.265, 0.370), c3(0.26, 0.07, -0.02), c3(0.56, 0.64, 0.76), c3(0.48, 0.55, 0.74)],
+  [0.78, c3(0.038, 0.085, 0.155), c3(0.095, 0.170, 0.250), c3(0.05, 0.02, 0.00), c3(0.58, 0.72, 0.82), c3(0.38, 0.48, 0.66)],
+  [1, c3(0.022, 0.052, 0.105), c3(0.085, 0.160, 0.235), c3(0, 0, 0), c3(0.58, 0.74, 0.84), c3(0.34, 0.44, 0.60)],
 ];
 /** Where you stand for an hour: the other way round from hourAt. */
 const heightOf = (h: number) => (h < AT_DOOR ? lerp(FOOT, DOORSTEP, h / AT_DOOR) : DOORSTEP + (h - AT_DOOR) * 200);
@@ -42,9 +44,10 @@ export function setHour(h: number): void {
   let i = 1; while (i < DAY.length - 1 && DAY[i][0] < h) i++;
   const a = DAY[i - 1], b = DAY[i], t = smoothstep(a[0], b[0], h) * 0.5 + clamp((h - a[0]) / (b[0] - a[0]), 0, 1) * 0.5;
   [U.uTop, U.uLow, U.uGlow, U.uWarm, U.uCool].forEach((u, k) => u.value.lerpVectors(a[k + 1] as THREE.Vector3, b[k + 1] as THREE.Vector3, t));
+  const gain = lerp(1.09, 1, smoothstep(0.1, 0.5, h)); for (const u of [U.uTop, U.uLow, U.uWarm, U.uCool]) u.value.multiplyScalar(gain);
   U.uHour.value = h; U.uNight.value = smoothstep(SUNSET - 0.06, 0.85, h);
   // the sun goes down at the left; later a moon stands at the right
-  const day = clamp(h / 0.55, 0, 1), el = lerp(0.60, 0.035, day), az = lerp(-1.12, -1.36, day);
+  const day = clamp(h / 0.55, 0, 1), el = lerp(0.60, 0.035, day), az = lerp(-1.33, -1.44, day);
   if (h < 0.57) U.uSun.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)); else U.uSun.value.set(0.52, 0.62, 0.59).normalize();
   U.uWarm.value.multiplyScalar(smoothstep(0.57, 0.53, h) + smoothstep(0.57, 0.72, h));
   U.uDusk.value = h < 0.44 ? heightOf(h) - lerp(22, 9, h / 0.44) : lerp(heightOf(0.44) - 9, 190, smoothstep(0.44, 0.60, h));
@@ -96,7 +99,7 @@ const AIR = /* glsl */ `
 const SKY = /* glsl */ `
   varying vec3 vD;
   ${AIR}
-  float ridge(float a, float k, float s) { float x = a * k + s * 13.7; return (1.0 - abs(noise(vec2(x, s)) * 2.0 - 1.0)) * 0.5 + noise(vec2(x * 2.7, s + 3.0)) * 0.28 + noise(vec2(x * 7.1, s + 5.0)) * 0.14 + noise(vec2(x * 21.0, s + 8.0)) * 0.05; }
+  float ridge(float a, float k, float s) { float x = a * k + s * 13.7, v = 0.0, w = 0.5, c = 1.0; for (int i = 0; i < 5; i++) { float q = 1.0 - abs(noise(vec2(x, s + float(i) * 3.0)) * 2.0 - 1.0); v += q * w * c; c = 0.35 + 0.65 * q; x = x * 2.13 + 5.1; w *= 0.47; } return v; }
   void main() {
     vec3 d = normalize(vD); float h = length(d.xz), e = d.y / max(h, 1e-4), a = atan(d.x, -d.z);
     vec3 c = air(d);
@@ -106,7 +109,7 @@ const SKY = /* glsl */ `
     // stars: dots of white paint
     if (uNight > 0.01 && e > 0.0) {
       vec3 ad = abs(d); vec2 f = ad.y > max(ad.x, ad.z) ? d.xz / ad.y : ad.x > ad.z ? vec2(d.z / ad.x, d.y / ad.x) + 5.0 : vec2(d.x / ad.z, d.y / ad.z) + 11.0;
-      float band = fbm(vec2(dot(d, vec3(0.62, 0.45, 0.64)) * 5.0, a * 2.0)), milk = exp(-pow(dot(d, vec3(0.62, 0.45, 0.64)) * 3.2, 2.0));
+      float band = fbm(d.xz / (d.y + 0.35) * 2.2 + 5.0), milk = exp(-pow(dot(d, vec3(0.62, 0.45, 0.64)) * 3.2, 2.0));
       c += vec3(0.10, 0.14, 0.16) * milk * smoothstep(0.30, 0.75, band) * uNight;
       for (int k = 0; k < 3; k++) {
         float s = k == 0 ? 34.0 : k == 1 ? 80.0 : 150.0; vec2 g = f * s, i = floor(g), o = vec2(hash(i + 31.0), hash(i + 77.0)) * 0.7 + 0.15; float r = hash(i + float(k) * 101.0), m = k == 0 ? 0.16 : 0.10 + milk * 0.16;
@@ -117,15 +120,16 @@ const SKY = /* glsl */ `
     vec3 far = air(vec3(d.x, 0.10 * h, d.z));
     float up = cameraPosition.y;
     for (int k = 0; k < 7; k++) {
-      float n = float(k), D = 9000.0 * pow(0.66, n), top = mix(1640.0, 75.0, pow(n / 6.0, 0.62)), r = ridge(a, 1.7 + n * 0.55, n + 1.0);
-      float y = (top * (0.72 + 0.50 * r) - up) / D, m = smoothstep(-0.0008, 0.0012, y - e);
+      float n = float(k), D = 9000.0 * pow(0.66, n), f = 2.6 + n * 0.5, r = ridge(a, f, n + 1.0);
+      float y = mix(0.190, 0.034, pow(n / 6.0, 1.1)) * (1.0 + (r - 0.60) * (0.26 + 0.20 * n)) + (2.5 - up) / D, m = smoothstep(-0.0008, 0.0012, y - e);
       if (m > 0.0) {
         float t = n / 6.0, under = (y - e) * (9.0 - n * 0.5);
-        vec3 col = mix(far * vec3(0.95, 0.97, 1.0), vec3(0.245, 0.400, 0.510) * uCool, 0.10 + 0.82 * t);
+        vec3 col = mix(far * vec3(0.95, 0.97, 1.0), vec3(0.255, 0.415, 0.515) * uCool, 0.08 + 0.84 * t);
         // light from the left on the spurs, and the brush that drew them
-        float s = ridge(a + 0.012, 1.7 + n * 0.55, n + 1.0) - r, b = noise(vec2(a * (26.0 + 20.0 * n) - under * 9.0, under * 30.0 + n * 9.0));
-        col += (vec3(0.11, 0.13, 0.09) * uWarm * smoothstep(0.50, 0.72, b + s * 1.6) - vec3(0.055, 0.050, 0.030) * smoothstep(0.5, 0.2, b)) * (0.25 + t) * (1.0 - 0.7 * uNight);
-        col = mix(col, mix(far, mist(d), 0.6), smoothstep(0.10, 1.05, under + (b - 0.5) * 0.12) * (0.80 - 0.15 * t));
+        float w = y - e, side = ridge(a + 0.006, f, n + 1.0) - ridge(a - 0.006, f, n + 1.0), b = mix(noise(vec2(a * 70.0 - w * 190.0, w * 60.0 + n * 9.0)), noise(vec2(a * 70.0 + w * 190.0, w * 60.0 + n * 9.0)), smoothstep(-0.05, 0.05, side)) * 0.55 + fbm(vec2(a * 34.0, w * 90.0 + n * 5.0)) * 0.45;
+        float lit = smoothstep(-0.12, 0.16, side * 2.2 / f * 2.6 + (b - 0.5) * 0.55);
+        col += (vec3(0.060, 0.072, 0.052) * uWarm * lit - vec3(0.030, 0.030, 0.020) * (1.0 - lit)) * (0.20 + 0.9 * t) * (1.0 - 0.75 * uNight);
+        col = mix(col, mix(far, mist(d), 0.6), smoothstep(0.02, 0.42, under + (b - 0.5) * 0.08) * (0.90 - 0.18 * t));
         c = mix(c, col, m);
       }
     }
@@ -158,7 +162,7 @@ const VERT = /* glsl */ `
 const PAINT = /* glsl */ `
   ${AIR}
   ${SUNLIT}
-  uniform float uDusk;
+  uniform float uDusk, uNear;
   uniform vec4 uFeet[3];
   uniform sampler2D tPath;
   float pathAt(vec2 p) { return texture2D(tPath, (p - vec2(${PATHMAP.x0.toFixed(1)}, ${PATHMAP.z0.toFixed(1)})) / vec2(${PATHMAP.w.toFixed(1)}, ${PATHMAP.d.toFixed(1)})).r; }
@@ -171,32 +175,32 @@ const PAINT = /* glsl */ `
     l *= smoothstep(-4.0, 4.0, w.y - uDusk + (dry - 0.5) * 7.0);
     for (int i = 0; i < 3; i++) {
       vec3 f = uFeet[i].xyz - w; if (dot(f.xz, f.xz) > 900.0) continue;
-      float t = dot(f.xz, uSun.xz) / max(dot(uSun.xz, uSun.xz), 1e-4), y = w.y + uSun.y * t - uFeet[i].y, hi = uFeet[i].w, a = length(f.xz - uSun.xz * t), r = y > hi * 0.82 ? 0.13 : y > hi * 0.48 ? 0.27 : 0.17;
+      float t = dot(f.xz, uSun.xz) / max(dot(uSun.xz, uSun.xz), 1e-4), y = w.y + uSun.y * t - uFeet[i].y, hi = uFeet[i].w, a = length(f.xz - uSun.xz * t), r = mix(mix(0.15, 0.28, smoothstep(0.40, 0.52, y / hi)), 0.12, smoothstep(0.76, 0.86, y / hi));
       if (t > 0.05) l *= 1.0 - smoothstep(r + 0.06, r - 0.04, a) * step(y, hi) * step(-0.1, y);
     }
     return l;
   }
   /** Meadow: light and shade, by place. */
   void meadow(vec3 w, float d, out vec3 L, out vec3 S) {
-    vec2 p = vec2(w.x * 0.75, w.z * 0.9 + w.y * 2.3);
-    float big = fbm(w.xz * 0.021 + 3.0), mid = fbm(w.xz * vec2(0.07, 0.15) + 11.0), st = strokes(p, d), s2 = strokes(p * vec2(1.3, 0.8) + 40.0, d * 0.45);
+    vec2 p = vec2(w.x * 0.75, w.z * 0.9 + w.y * 2.3 * smoothstep(-16.0, -60.0, w.z));
+    float big = fbm(w.xz * 0.021 + 3.0), mid = fbm(w.xz * vec2(0.055, 0.10) + 11.0), st = strokes(p, d), s2 = strokes(p * vec2(1.3, 0.8) + 40.0, d * 0.45);
     float low = smoothstep(18.0, -4.0, w.y);
     L = mix(vec3(0.435, 0.505, 0.315), vec3(0.560, 0.565, 0.330), smoothstep(0.35, 0.68, big));
-    L = mix(L, vec3(0.655, 0.555, 0.310), low * smoothstep(0.30, 0.62, mid) * 0.85);
-    L = mix(L, vec3(0.675, 0.460, 0.255), low * smoothstep(0.58, 0.78, mid + (st - 0.5) * 0.3) * 0.55);
-    L = mix(L, vec3(0.330, 0.450, 0.330), smoothstep(25.0, 90.0, w.x) * 0.55 + smoothstep(40.0, 60.0, w.y) * 0.25);
-    L *= 0.90 + 0.20 * smoothstep(0.25, 0.75, st);
+    L = mix(L, vec3(0.655, 0.555, 0.310), low * smoothstep(0.25, 0.75, mid + (st - 0.5) * 0.25) * 0.75);
+    L = mix(L, vec3(0.675, 0.460, 0.255), low * smoothstep(0.52, 0.82, mid + (st - 0.5) * 0.35) * 0.45);
+    L = mix(L, vec3(0.315, 0.435, 0.335), smoothstep(22.0, 95.0, w.x) * 0.80 * smoothstep(-40.0, -130.0, w.z) + smoothstep(40.0, 60.0, w.y) * 0.25);
+    L *= 0.90 + 0.20 * smoothstep(0.25, 0.75, st); float s3 = strokes(p * vec2(1.7, 1.3) + 90.0, d * 0.16);
     L = mix(L, vec3(0.285, 0.335, 0.200), smoothstep(0.64, 0.80, s2 + (mid - 0.5) * 0.35) * 0.65);
     L = mix(L, vec3(0.745, 0.690, 0.430), smoothstep(0.70, 0.84, st + (big - 0.5) * 0.2) * 0.45);
     S = mix(vec3(0.225, 0.265, 0.215), vec3(0.215, 0.300, 0.315), smoothstep(30.0, 190.0, -w.z));
-    S *= 0.80 + 0.42 * smoothstep(0.25, 0.80, st); S = mix(S, vec3(0.325, 0.385, 0.285), smoothstep(0.66, 0.82, s2) * 0.45);
+    L = mix(L, L * vec3(0.66, 0.72, 0.62), smoothstep(0.60, 0.74, s3) * 0.6); L = mix(L, vec3(0.740, 0.700, 0.450), smoothstep(0.38, 0.24, s3) * 0.28); S *= 0.80 + 0.42 * smoothstep(0.25, 0.80, st); S *= 0.88 + 0.24 * s3; S = mix(S, vec3(0.325, 0.385, 0.285), smoothstep(0.66, 0.82, s2) * 0.45);
     // under your feet it is nearly black, with dry stalks in it
     float near = smoothstep(-26.0, -6.0, w.z + (mid - 0.5) * 8.0) * (1.0 - smoothstep(0.5, 0.7, uHour));
-    vec3 dark = mix(vec3(0.105, 0.082, 0.080), vec3(0.185, 0.165, 0.125), smoothstep(0.35, 0.8, st)); dark = mix(dark, vec3(0.28, 0.25, 0.17), smoothstep(0.72, 0.86, s2) * 0.6);
+    vec3 dark = mix(vec3(0.105, 0.082, 0.080), vec3(0.185, 0.165, 0.125), smoothstep(0.35, 0.8, st)); dark = mix(dark, vec3(0.28, 0.25, 0.17), smoothstep(0.72, 0.86, s2) * 0.4); dark = mix(dark, vec3(0.42, 0.37, 0.25), smoothstep(0.84, 0.92, noise(w.xz * 17.0)) * smoothstep(0.4, 0.6, noise(w.xz * 1.3 + 8.0)) * 0.6 / (1.0 + d * 0.05));
     S = mix(S, dark, near * 0.92);
   }
   vec3 depthOf(vec3 c, vec3 w) {
-    vec3 v = w - cameraPosition; float d = length(v), out_ = length((w.xz - vec2(0.0, -205.0)) / vec2(215.0, 235.0));
+    vec3 v = w - cameraPosition; float d = length(v), out_ = length(pow(abs(w.xz - vec2(0.0, -213.0)) / vec2(236.0, w.z > -213.0 ? 290.0 : 240.0), vec2(2.0))); out_ = sqrt(out_);
     c = mix(c, air(vec3(v.x, 0.12 * length(v.xz), v.z)) * vec3(0.95, 1.0, 1.02), 1.0 - exp(-d / 2600.0));
     // the foot of the hill stands in mist, and the hill ends before its mesh does
     float wisps = fbm(vec2(w.x * 0.030 + uTime * 0.02, w.z * 0.022 + w.y * 0.06)), m = smoothstep(-6.0, -26.0, w.y + (wisps - 0.5) * 22.0) * 0.9;
@@ -216,27 +220,27 @@ const FRAG = /* glsl */ `
   void main() {
     int k = int(vKind.x + 0.5);
     vec3 v = vW - cameraPosition, n = normalize(vN); if (!gl_FrontFacing) n = -n;
-    float d = length(v), ao = clamp(vAO, 0.0, 1.0), nl = dot(n, uSun), emit = 0.0; vec3 L, S, glow = vec3(0.0);
+    float d = length(v) * uNear, ao = clamp(vAO, 0.0, 1.0), nl = dot(n, uSun), emit = 0.0; vec3 L, S, glow = vec3(0.0);
     vec2 p = abs(n.y) > 0.75 ? vW.xz : vec2(atan(vW.x - uAxis.x, vW.z - uAxis.z) * 60.0, vW.y);
     float dry = strokes(p * 1.2, d), big = fbm(p * 0.10), l;
     if (k == 0 || k == 1) {
-      float high = smoothstep(48.0, 120.0, vW.y), turn;
-      L = mix(vec3(0.800, 0.795, 0.690), vec3(0.690, 0.760, 0.690), big); S = mix(vec3(0.225, 0.420, 0.455), vec3(0.330, 0.590, 0.600), high * 0.55 + big * 0.55);
+      float high = smoothstep(48.0, 120.0, vW.y), thin = clamp(d / 130.0, 0.16, 1.0);
+      L = mix(vec3(0.800, 0.795, 0.690), vec3(0.690, 0.760, 0.690), big); S = mix(vec3(0.215, 0.430, 0.460), vec3(0.325, 0.610, 0.605), high * 0.55 + big * 0.55);
       if (k == 0) {
         // long thin lines, broken here and there
-        float y = vUv.y, gap = noise(vec2(vUv.x * 0.11, floor(y / 0.66) * 3.1)), ln = line(y / 0.66, 0.16) * smoothstep(0.25, 0.5, gap), up = line(vUv.x / 7.0 + floor(y / 2.6) * 0.37, 0.018);
+        float y = vUv.y, gap = noise(vec2(vUv.x * 0.11, floor(y / 0.66) * 3.1)), ln = line(y / 0.66, 0.16 * max(thin, 0.3)) * smoothstep(0.25, 0.5, gap), up = line(vUv.x / 7.0 + floor(y / 2.6) * 0.37, 0.018 * max(thin, 0.3));
         L *= 1.0 - 0.34 * ln - 0.22 * up; S *= 1.0 - 0.30 * ln - 0.2 * up;
         L = mix(L, vec3(0.90, 0.87, 0.76), line(y / 0.66 + 0.25, 0.10) * 0.5 * gap); S = mix(S, vec3(0.44, 0.69, 0.69), line(y / 0.66 + 0.25, 0.12) * 0.35 * smoothstep(0.4, 0.8, gap));
       } else {
         // plates of a dome, their seams drawn with a pen that runs dry
         vec3 q = normalize(vL); float la = asin(clamp(q.y, -1.0, 1.0)) * 9.0, lo = atan(q.x, q.z) * (q.y > 0.78 ? 3.2 : 6.4), dash = noise(vec2(lo * 2.3, la * 3.0));
-        float ln = max(line(la, 0.045), line(lo + floor(la) * 0.5, 0.030 / max(0.3, cos(la / 9.0)))) * smoothstep(0.35, 0.55, dash), plate = hash(floor(vec2(lo + floor(la) * 0.5, la)) + 40.0);
+        float ln = max(line(la, 0.045 * thin), line(lo + floor(la) * 0.5, 0.030 * thin / max(0.3, cos(la / 9.0)))) * (vC.r < 0.5 ? 0.6 : smoothstep(0.35, 0.55, dash)), plate = hash(floor(vec2(lo + floor(la) * 0.5, la)) + 40.0);
         L *= 0.96 + 0.07 * plate; S *= 0.93 + 0.12 * plate; L *= 1.0 - 0.38 * ln; S *= 1.0 - 0.34 * ln; L = mix(L, vec3(0.90, 0.84, 0.70), smoothstep(0.3, 0.9, q.y) * 0.5);
       }
       L *= vC; S *= mix(vec3(1.0), vC, 0.8);
       // rust and weather run down from the edges
-      float run = smoothstep(0.66, 0.9, noise(vec2(p.x * 1.1, p.y * 0.07))) * 0.16; L *= 1.0 - run; S *= 1.0 - run;
-      l = smoothstep(-0.10, 0.74, nl + (dry - 0.5) * 0.30 + (big - 0.5) * 0.1) * lightAt(vW, n, 0.5);
+      float run = smoothstep(0.66, 0.9, noise(vec2(p.x * 1.1, p.y * 0.07))) * 0.05; L *= 1.0 - run; S *= 1.0 - run;
+      l = smoothstep(-0.16, 0.80, nl + (dry - 0.5) * 0.22 + (big - 0.5) * 0.1) * lightAt(vW, n, 0.5);
     } else if (k == 2) {
       // windows: dark by day, somebody's lamps at night
       vec2 g = vec2(vUv.x / 1.7, vUv.y / 1.5), i = floor(g), f = fract(g); float r = hash(i + vKind.y * 31.0), frame = max(line(g.x, 0.10), line(g.y, 0.10));
@@ -246,16 +250,16 @@ const FRAG = /* glsl */ `
     } else if (k == 3) {
       float fine = noise(vUv * 14.0 + vW.y * 20.0);
       L = vC * 1.42 + vec3(0.030, 0.022, 0.0); S = vC * vec3(0.66, 0.70, 0.76) + vec3(0.006, 0.012, 0.016);
-      float e = d * 0.02; vec2 b = vec2(dot(vW, vec3(5.0, 0.0, 5.0)), vW.y * 24.0);
+      float e = d * 0.02; vec2 b = vec2(dot(vW, vec3(5.0, 0.0, 5.0)), vW.y * 11.0);
       float h = noise(b / (1.0 + e * 4.0)); S *= 0.86 + 0.30 * h; L *= 0.90 + 0.20 * h;
       l = smoothstep(0.02, 0.42, nl + (h - 0.5) * 0.35) * lightAt(vW, n, 0.5);
       // the sky finds the upper edges even in the shade
       S += vec3(0.060, 0.085, 0.085) * smoothstep(0.35, 0.9, n.y + (h - 0.5) * 0.4);
     } else if (k == 4) {
       vec3 f = normalize(cross(dFdx(vW), dFdy(vW))); if (dot(f, v) > 0.0) f = -f; n = normalize(mix(n, f, 0.55)); nl = dot(n, uSun);
-      vec2 b = vec2(dot(vW.xz, vec2(0.8, 0.6)) + vW.y * 0.5, vW.y * 1.1 - vW.x * 0.35); float h = strokes(b * 1.7, d * 0.55), crack = strokes(b.yx * 1.1 + 9.0, d * 0.8);
-      L = mix(vec3(0.600, 0.655, 0.600), vec3(0.720, 0.700, 0.580), big) * (0.82 + 0.36 * h); S = mix(vec3(0.185, 0.265, 0.305), vec3(0.290, 0.400, 0.420), smoothstep(0.3, 0.8, h)) * (0.9 + 0.3 * max(n.y, 0.0));
-      float ink = smoothstep(0.66, 0.80, crack) * 0.7; L *= (1.0 - ink) * vC; S *= (1.0 - ink * 0.7) * vC;
+      vec2 b = vec2(dot(vW.xz, vec2(0.8, 0.6)) + vW.y * 0.5, vW.y * 1.1 - vW.x * 0.35); float h = strokes(b * 2.6, d * 0.45), crack = strokes(b.yx * 2.3 + 9.0, d * 0.5);
+      L = mix(vec3(0.520, 0.600, 0.570), vec3(0.690, 0.680, 0.570), big) * (0.74 + 0.46 * h); S = mix(vec3(0.185, 0.265, 0.305), vec3(0.290, 0.400, 0.420), smoothstep(0.3, 0.8, h)) * (0.9 + 0.3 * max(n.y, 0.0));
+      float ink = smoothstep(0.68, 0.80, crack) * 0.6; L *= (1.0 - ink) * vC; S *= (1.0 - ink * 0.7) * vC;
       L = mix(L, vec3(0.42, 0.47, 0.29), smoothstep(0.62, 0.9, n.y) * smoothstep(0.5, 0.65, big) * 0.6);
       l = smoothstep(0.05, 0.40, nl + (h - 0.5) * 0.55) * lightAt(vW, n, 0.5);
     } else if (k == 5) {
@@ -272,10 +276,12 @@ const FRAG = /* glsl */ `
       l = smoothstep(0.0, 0.45, nl + (h - 0.5) * 0.3) * lightAt(vW, n, 0.5);
     }
     S *= mix(0.42, 1.0, ao); L *= mix(0.72, 1.0, ao);
+    // the rocks at the right belong to the shade side of the picture
+    if (k == 4) L *= mix(vec3(1.0), vec3(0.56, 0.64, 0.68), smoothstep(45.0, 80.0, vW.x) * smoothstep(-280.0, -330.0, vW.z));
     vec3 c = inks(L, S, l);
     // lamps in the walls of the great room, and the round of light they throw
     vec3 in_ = vW - vec3(uAxis.x, ${ROOF.y.toFixed(1)}, uAxis.z); float r = length(in_.xz);
-    if (r < 29.4 && in_.y > -0.2 && in_.y < 38.0) { float lamps = 0.0; for (int i = 0; i < 3; i++) { float a = i == 0 ? -0.2 : i == 1 ? 1.9 : 4.0; vec3 q = vec3(sin(a) * 27.0, 3.8, cos(a) * 27.0) - in_; lamps += max(0.15, dot(n, normalize(q))) / (1.0 + dot(q, q) * 0.012); } lamps += 0.5 * max(0.25, n.y) / (1.0 + dot(in_, in_) * 0.02); c += (L * 0.6 + S * 0.4) * vec3(0.95, 0.66, 0.36) * lamps * 0.75 * mix(0.5, 1.0, ao) * (0.8 + 0.4 * dry); }
+    if (r < 29.4 && in_.y > -0.2 && in_.y < 38.0) { float lamps = 0.0; for (int i = 0; i < 3; i++) { float a = i == 0 ? -0.2 : i == 1 ? 1.9 : 4.0; vec3 q = vec3(sin(a) * 27.0, 3.8, cos(a) * 27.0) - in_; lamps += max(0.15, dot(n, normalize(q))) / (1.0 + dot(q, q) * 0.007); } vec3 top = vec3(0.0, 15.0, 0.0) - in_; lamps += 1.5 * smoothstep(0.35, 0.95, top.y / length(top)) * max(0.3, dot(n, normalize(top))) / (1.0 + dot(top, top) * 0.006) * step(in_.y, 15.0); c += (L * 0.6 + S * 0.4) * vec3(0.95, 0.68, 0.40) * lamps * 1.25 * mix(0.5, 1.0, ao) * (0.8 + 0.4 * dry); }
     c = mix(c, glow, emit);
     gl_FragColor = vec4(depthOf(c, vW), 1.0);
   }`;
@@ -290,15 +296,15 @@ const HILL_FRAG = /* glsl */ `
     return vec3(b - a, id);
   }
   void main() {
-    vec3 v = vW - cameraPosition, n = normalize(vN), L, S; float d = length(v);
+    vec3 v = vW - cameraPosition, n = normalize(vN), L, S; float d = length(v) * uNear;
     meadow(vW, d, L, S);
     float dry = strokes(vec2(vW.x, vW.z + vW.y * 2.0), d * 0.6), p = pathAt(vW.xz) + (noise(vW.xz * 2.2) - 0.5) * 0.55 + (noise(vW.xz * 0.6) - 0.5) * 0.5, px = length(fwidth(vW.xz));
     // steep places show the rock
-    float bare = smoothstep(0.80, 0.66, n.y + (fbm(vW.xz * 0.3) - 0.5) * 0.25); vec2 rb = vec2(vW.x + vW.y * 0.6, vW.y * 1.2 - vW.x * 0.4); float rs = strokes(rb, d * 0.7);
+    float bare = smoothstep(48.0, 66.0, vW.x + vW.z * 0.05 + 18.0) * smoothstep(0.80, 0.66, n.y + (fbm(vW.xz * 0.3) - 0.5) * 0.25); vec2 rb = vec2(vW.x + vW.y * 0.6, vW.y * 1.2 - vW.x * 0.4); float rs = strokes(rb, d * 0.7);
     L = mix(L, mix(vec3(0.43, 0.49, 0.45), vec3(0.63, 0.65, 0.55), rs), bare); S = mix(S, mix(vec3(0.165, 0.235, 0.270), vec3(0.270, 0.365, 0.385), rs), bare);
     float on = smoothstep(0.10 + px, -0.10 - px, p);
     if (on > 0.0) {
-      vec3 s = slabs(vec2(vW.x * 0.58, vW.z * 0.92)); float tone = hash(s.yz + 3.0), fine = strokes(vW.xz * vec2(1.0, 1.4), d * 0.35), joint = smoothstep(0.085 + px * 0.25, 0.02, s.x + (fine - 0.5) * 0.06) / (1.0 + px * 1.5);
+      vec3 s = slabs(vec2(vW.x * 0.80 + noise(vW.xz * 1.3) * 0.35, vW.z * 1.45 + noise(vW.xz * 1.1 + 7.0) * 0.45)); float tone = hash(s.yz + 3.0), fine = strokes(vW.xz * vec2(1.0, 1.4), d * 0.35), joint = smoothstep(0.050 + px * 0.25, 0.012, s.x + (fine - 0.5) * 0.05) / (1.0 + px * 1.5);
       float crack = smoothstep(0.03 + px * 0.1, 0.0, abs(noise(vW.xz * vec2(0.9, 1.7) + tone * 9.0) - 0.5)) * step(0.6, tone) / (1.0 + px * 6.0);
       vec3 pl = mix(vec3(0.800, 0.700, 0.545), vec3(0.960, 0.870, 0.740), tone * 0.6 + fine * 0.5), ps = mix(vec3(0.265, 0.345, 0.360), vec3(0.400, 0.490, 0.495), tone * 0.55 + fine * 0.55);
       float ink = max(joint, crack * 0.8); pl = mix(pl, vec3(0.43, 0.35, 0.25), ink * 0.8); ps = mix(ps, vec3(0.105, 0.120, 0.125), ink * 0.9);
@@ -317,7 +323,7 @@ const GRASS_VERT = /* glsl */ `
   float land(vec2 p) { vec2 q = (p - vec2(${MID.x.toFixed(1)}, ${MID.z.toFixed(1)})) / ${CELL.toFixed(3)} + ${((CELLS - 1) / 2).toFixed(1)}, f = fract(q); ivec2 i = ivec2(floor(q)); float a = texelFetch(tLand, i, 0).r, b = texelFetch(tLand, i + ivec2(1, 0), 0).r, c = texelFetch(tLand, i + ivec2(0, 1), 0).r, e = texelFetch(tLand, i + ivec2(1, 1), 0).r; return f.x + f.y <= 1.0 ? a + (b - a) * f.x + (c - a) * f.y : e + (c - e) * (1.0 - f.x) + (b - e) * (1.0 - f.y); }
   void main() {
     const float S = 64.0; vec2 p = aAt.xy * S; p = uEye.xz + mod(p - uEye.xz, S) - S * 0.5;
-    float far = length(p - uEye.xz), path = pathAt(p) + (noise(p * 2.2) - 0.5) * 0.5, thick = fbm(p * 0.13 + 5.0), size = smoothstep(0.02, 0.55, path) * smoothstep(S * 0.49, S * 0.30, far) * (0.35 + 1.1 * smoothstep(0.35, 0.7, thick)) * (0.6 + 0.8 * aAt.w);
+    float far = length(p - uEye.xz), path = pathAt(p) + (noise(p * 2.2) - 0.5) * 0.5, thick = fbm(p * 0.13 + 5.0), size = smoothstep(0.02, 0.55, path) * smoothstep(S * 0.49, S * 0.12, far) * (0.35 + 1.1 * smoothstep(0.35, 0.7, thick)) * (0.6 + 0.8 * aAt.w);
     if (length(p - uAxis2) < 82.5 || p.y < -400.0) size = 0.0;
     float a = aAt.z * 6.2831853, t = uv.y; vec3 root = vec3(p.x, land(p), p.y);
     vec3 q = vec3(position.x * cos(a) - position.z * sin(a), position.y, position.x * sin(a) + position.z * cos(a)) * size;
@@ -330,9 +336,9 @@ const GRASS_FRAG = /* glsl */ `
   varying vec3 vW, vRoot; varying float vT, vR;
   ${PAINT}
   void main() {
-    vec3 L, S; meadow(vRoot, length(vRoot - cameraPosition), L, S);
+    vec3 L, S; meadow(vRoot, length(vRoot - cameraPosition) * uNear, L, S);
     float l = lightAt(vRoot + vec3(0.0, 0.25, 0.0), vec3(0.0, 1.0, 0.0), 0.5), pale = step(0.86, vR);
-    L = mix(L * mix(0.62, 1.12, vT), vec3(0.80, 0.72, 0.44), pale * vT * 0.7); S = mix(S * mix(0.70, 1.15, vT), vec3(0.30, 0.285, 0.20), pale * vT * 0.75 + 0.08 * vT);
+    L = mix(L * mix(0.62, 1.12, vT), vec3(0.80, 0.72, 0.44), pale * vT * 0.7); S = mix(S * mix(0.70, 1.15, vT), vec3(0.40, 0.37, 0.26), pale * vT * 0.85 + 0.08 * vT);
     gl_FragColor = vec4(depthOf(inks(L, S, l), vW), 1.0);
   }`;
 
