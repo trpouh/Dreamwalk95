@@ -33,7 +33,11 @@ export const rain: SceneDef = {
     const dust = drift({ count: 900, size: 26, velocity: [0, 0, 0], color: 0xe8ece4, px: 1.8, opacity: 0.5 });
     /** One kind of weather: 1 rain, 0 quiet. */
     const weather = (rain: boolean) => { U.uRain.value = rain ? 1 : 0; for (const o of parts.wet) o.visible = rain; dust.points.visible = !rain || U.uEnd.value > 0.3; };
-    const gate = new Gate(scene, (on) => weather(on !== rules.raining));
+    const gate = new Gate(scene, (on) => {
+      weather(on !== rules.raining);
+      // grass grows round the eye: none of it is beyond the ring until you are close
+      const far = Math.abs(camera.position.z - RING.z); parts.grass[0].visible = !on || far < 9; parts.grass[1].visible = !on || far < 24;
+    });
     scene.add(...parts.objects, dust.points, gate.disc);
 
     const player = new Player(camera, world, { walk: 3.4, sprint: 6.2, jump: 4.4, eye: 1.68, smoothSteps: true });

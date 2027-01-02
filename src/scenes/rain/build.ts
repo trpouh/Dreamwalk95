@@ -6,7 +6,7 @@ import { ValleyWorld, ground, height, scatter, valley, water } from './land';
 import { groundMaterial, mist, rainMesh, splashes, tufts, waterMaterial } from './look';
 
 /** Puts the valley together: what stands, what grows, and what is only there in one kind of weather. */
-export interface Parts { objects: THREE.Object3D[]; wet: THREE.Object3D[]; bowls: THREE.Group[]; fills: THREE.Mesh[]; world: ValleyWorld }
+export interface Parts { objects: THREE.Object3D[]; wet: THREE.Object3D[]; bowls: THREE.Group[]; fills: THREE.Mesh[]; grass: THREE.Object3D[]; world: ValleyWorld }
 
 export function buildValley(kit: Kit): Parts {
   const world = new ValleyWorld(), objects: THREE.Object3D[] = [], roll = rng(5);
@@ -50,6 +50,9 @@ export function buildValley(kit: Kit): Parts {
   const rain = rainMesh(9000), hits = splashes(620);
   const bowls = BOWLS.map((_, i) => kit.part('bowl', i));
   const fills = BOWLS.map((_, i) => new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), waterMaterial(i)));
-  objects.push(mist(), floor, ring, roots, slab, brook, rain, hits, ...bowls, ...fills, tufts(46000, 17, 0.15, 0), tufts(30000, 46, 0.22, 7));
-  return { objects, wet: [brook, rain, hits], bowls, fills, world };
+  // the floor's shader is the dearest, so it comes after whatever hides it
+  floor.renderOrder = 2;
+  const grass = [tufts(46000, 17, 0.15, 0), tufts(30000, 46, 0.22, 7)];
+  objects.push(mist(), floor, ring, roots, slab, brook, rain, hits, ...bowls, ...fills, ...grass);
+  return { objects, wet: [brook, rain, hits], bowls, fills, grass, world };
 }
