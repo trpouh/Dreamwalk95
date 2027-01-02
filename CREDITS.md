@@ -44,7 +44,7 @@ The melody is the Seikilos epitaph (first or second century, public domain), arr
 - **Song:** "Je crois entendre encore" from *Les pêcheurs de perles* (1863) by Georges Bizet (1838-1875), words by Eugène Cormon and
   Michel Carré. Public domain. Melody and bass follow the score; the arrangement and the English lines are our own.
 - **Picture:** the world is modelled after a hand-coloured engraving of the La Scala production of 20 March 1886, signed Bonamore.
-  The picture itself is not in the game.
+  The picture itself is not in the game, which is painted in oil rather than engraved.
 
 ## Hand model: `public/models/hand-right.glb`
 

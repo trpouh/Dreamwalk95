@@ -154,11 +154,6 @@ canvas#game {
   font: bold 13px "Courier New", monospace; color: #fff; letter-spacing: 2px;
   text-shadow: 1px 1px 0 #000; pointer-events: none;
 }
-/* an engraving is all black lines: text needs a quiet ground there */
-[data-world="pearls"] :is(#goal, #prompt, #hint):not(:empty) { background: rgba(15, 16, 27, 0.78); padding: 4px 10px; }
-[data-world="pearls"] #caption { background: rgba(15, 16, 27, 0.78); padding: 6px 14px; width: max-content; max-width: min(620px, 84vw); }
-[data-world="pearls"] #goal:not(:empty) { color: rgba(255, 255, 255, 0.85); }
-[data-world="pearls"] :is(#prompt, #hint) { width: fit-content; margin: 0 auto; }
 #nowplaying {
   position: fixed; left: 10px; bottom: 10px; max-width: calc(100vw - 20px);
   font: 12px "Courier New", monospace; color: #fff;
