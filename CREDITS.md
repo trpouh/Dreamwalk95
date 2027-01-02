@@ -3,11 +3,11 @@
 Everything in Dreamwalk 95 is made in code. Nearly all of it is generated at
 runtime; Winter Station, Mushroom Hollow, the Reading Room's clouds and reader, and the models of
 Amber Hills, The Drowned Ring, A Thousand Steeples, The Spillway, What Is
-Waiting, Empty Olympus, The Rain Gate and The Woodpecker are
+Waiting, Empty Olympus, The Rain Gate, The Woodpecker and The Pearl Fishers are
 generated ahead of time by this project's own Blender scripts (`tools/horns`,
 `tools/hollow`, `tools/reading`, `tools/amber`, `tools/drowned`, `tools/steeples`,
 `tools/spillway`, `tools/waiting`, `tools/olympus`, `tools/rain`,
-`tools/woodpecker`). Two things come from
+`tools/woodpecker`, `tools/pearls`). Two things come from
 elsewhere: the giant glass hand in the Cloud Keys scene, an imported 3D model, and the
 photographed surfaces in The Drowned Ring, The Spillway, The Rain Gate and The Woodpecker
 (which uses those of The Spillway).
@@ -38,6 +38,13 @@ photographed surfaces in The Drowned Ring, The Spillway, The Rain Gate and The W
 ## The song in Empty Olympus
 
 The melody is the Seikilos epitaph (first or second century, public domain), arranged for this game. The English lines are our own translation.
+
+## The song and the picture in The Pearl Fishers
+
+- **Song:** "Je crois entendre encore" from *Les pêcheurs de perles* (1863) by Georges Bizet (1838-1875), words by Eugène Cormon and
+  Michel Carré. Public domain. Melody and bass follow the score; the arrangement and the English lines are our own.
+- **Picture:** the world is modelled after a hand-coloured engraving of the La Scala production of 20 March 1886, signed Bonamore.
+  The picture itself is not in the game.
 
 ## Hand model: `public/models/hand-right.glb`
 

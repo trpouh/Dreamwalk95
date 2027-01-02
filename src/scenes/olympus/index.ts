@@ -9,7 +9,8 @@ import { THINGS, buildHall, thing } from './build';
 import { APOLLO, ATHENA, Gods, HERMES, Owl, POSEIDON, Storm, ZEUS } from './gods';
 import { BOLT, FLIGHT, GODS, HALL, HOLD, ISLET, PERCHES, SEAT, SLABS, START, STONES, STUMP, ground, statueAt } from './layout';
 import { SUN, U, cloudsReady, material, mesh, sunMap } from './look';
-import { Field, World } from './world';
+import { Field } from '../shared/field';
+import { World } from './world';
 import type { GameScene, SceneContext, SceneDef } from '../types';
 
 /**

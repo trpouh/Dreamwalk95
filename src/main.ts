@@ -180,6 +180,7 @@ function addressed(): SceneDef | undefined {
 /** Keeps the address and tab title on the current world, so it can be bookmarked. */
 function setAddress(def: SceneDef | null): void {
   history.replaceState(null, '', def ? `#${def.id}` : location.pathname + location.search);
+  document.body.dataset.world = def?.id ?? ''; // for styles that depend on the world
   document.title = def ? `${def.name} · Dreamwalk 95` : 'Dreamwalk 95';
 }
 

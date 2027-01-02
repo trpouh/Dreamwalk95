@@ -1,6 +1,6 @@
 # Dreamwalk 95
 
-Twenty-two small, strange places to wander through in your browser, made to look
+Twenty-three small, strange places to wander through in your browser, made to look
 and sound like half-remembered 90s games. Most have no goals,
 and nothing can hurt you for long.
 
@@ -43,6 +43,7 @@ Sound starts with your first click or key press.
 | **The Rain Gate** | A green valley where it has always rained, and a stone ring across the stream. Walk through it and the rain has stopped. Three stone bowls want to be heard: they need rain to fill, and quiet to sound. |
 | **The Woodpecker** | A radar wall a kilometre long still knocks ten times a second, though nobody is left to listen. Four old recordings hang in its wires. Find them by ear, with your own body as the antenna, and get under concrete when the lamps go down. |
 | **What Is Waiting** | A path up a green hill to an observatory, and somebody with a dog always a little ahead of you. The hour goes by how high you stand: afternoon below, stars at the top. Three lenses lie beside the path, and each shines only at its own hour. |
+| **The Pearl Fishers** | An opera engraving from 1886, black lines and pale washes, that you can walk and swim in. Leïla sings on her rock to keep the divers safe. While she does, the clouds part and the oysters open; when she draws breath it is dark below. Bring five pearls to the shell on the beach. |
 | **The Reading Room** | Your life's work is finished. Close it, find its place on the shelf, then take down a book of poems and sit. The sky follows what you read. |
 
 Each world has its own soundtrack, composed live while you play, so it never
@@ -71,6 +72,7 @@ or share the page while you're in a world and the link opens straight into it.
 | In The Rain Gate | **W A S D** walk, **Shift** run, **E** turn, lift, set down or strike a bowl |
 | In The Woodpecker | **W A S D** walk, mouse turns you (and the antenna), **Shift** run, hold **E** to record, **E** at the desk |
 | In What Is Waiting | **W A S D** walk, **Shift** run, **E** use; at the telescope, mouse or **W A S D** turn it and **E** steps back |
+| In The Pearl Fishers | **W A S D** walk and swim, **Shift** faster (costs breath), **C** down, **Space** up or jump, **E** take, lay down, let go of a diving stone |
 | **E** | open or close a door; get in or out of the truck; press a key in Cloud Keys; read, take a book, sit or lie down in the newest three |
 | **F** | lantern on or off in Mushroom Hollow |
 | In The Clearing | **A D** move, **Space** jump (hold for higher), **S** drop through a bough, **W** step between rows of trees where an arrow shows |
@@ -90,13 +92,13 @@ buildings, music and sound effects are all generated in code when the game
 runs. There are three exceptions. The glass hand is an imported model (MIT licence,
 see [CREDITS.md](CREDITS.md)). Winter Station, Mushroom Hollow, the clouds and
 the reader in the Reading Room, and the models of Amber Hills, The Drowned Ring, A Thousand
-Steeples, The Spillway, What Is Waiting, Empty Olympus, The Rain Gate and The Woodpecker are built ahead of time by our own [Blender](https://www.blender.org) scripts in `tools/`. The Drowned Ring, The Spillway, The Rain Gate and The Woodpecker use photographed surfaces, and The Spillway one photographed morning, from
+Steeples, The Spillway, What Is Waiting, Empty Olympus, The Rain Gate, The Woodpecker and The Pearl Fishers are built ahead of time by our own [Blender](https://www.blender.org) scripts in `tools/`. The Drowned Ring, The Spillway, The Rain Gate and The Woodpecker use photographed surfaces, and The Spillway one photographed morning, from
 [Poly Haven](https://polyhaven.com) (CC0).
 
 | Command | What it does |
 |---|---|
 | `npm run dev` | development server with live reload |
-| `npm test` | check the rules of the worlds that have some (Night Ferry, The Drowned Ring, The Spillway and the four after it), and the woven music |
+| `npm test` | check the rules of the worlds that have some (Night Ferry, The Drowned Ring, The Spillway and the five after it), and the woven music |
 | `npm run build` | type-check and build into `dist/` |
 | `npm run preview` | serve that build locally |
 
