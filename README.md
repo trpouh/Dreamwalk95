@@ -43,7 +43,7 @@ Sound starts with your first click or key press.
 | **The Rain Gate** | A green valley where it has always rained, and a stone ring across the stream. Walk through it and the rain has stopped. Three stone bowls want to be heard: they need rain to fill, and quiet to sound. |
 | **The Woodpecker** | A radar wall a kilometre long still knocks ten times a second, though nobody is left to listen. Four old recordings hang in its wires. Find them by ear, with your own body as the antenna, and get under concrete when the lamps go down. |
 | **What Is Waiting** | A path up a green hill to an observatory, and somebody with a dog always a little ahead of you. The hour goes by how high you stand: afternoon below, stars at the top. Three lenses lie beside the path, and each shines only at its own hour. |
-| **The Pearl Fishers** | An opera engraving from 1886, black lines and pale washes, that you can walk and swim in. Leïla sings on her rock to keep the divers safe. While she does, the clouds part and the oysters open; when she draws breath it is dark below. Bring five pearls to the shell on the beach. |
+| **The Pearl Fishers** | An old painting of an opera stage in 1886, moonlight and varnish, that you can walk and swim in. Leïla sings on her rock to keep the divers safe. While she does, the clouds part and the oysters open; when she draws breath it is dark below. Bring five pearls to the shell on the beach. |
 | **The Reading Room** | Your life's work is finished. Close it, find its place on the shelf, then take down a book of poems and sit. The sky follows what you read. |
 
 Each world has its own soundtrack, composed live while you play, so it never

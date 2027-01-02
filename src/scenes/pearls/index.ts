@@ -48,7 +48,7 @@ export const pearls: SceneDef = {
     const string = BEDS.map((_, i) => { const p = kit.part('pearl'), u = (i - 2) / 2; p.position.set(0.36 + u * 0.10, -0.30 + 0.07 * u * u, -0.8); p.scale.setScalar(i === 2 ? 0.055 : 0.04); camera.add(p); return p; });
 
     let active = false, weight = false, sunk = false, seated = false, done = false, line = -1, finale = 0, wasSwim = false, wasUnder = false, lastStroke = 0, moon = 1, arms = 0, stones = 0, time = 0;
-    const drawing = new THREE.Vector2(), mouth = new THREE.Vector3();
+    const mouth = new THREE.Vector3();
     player.onStep = () => { if (player.pos.y < 0.1 && world.waterLevel() > player.pos.y) splash(ctx.audio, 0.12); else if (world.floor === 'sand') grassStep(ctx.audio); else footstep(ctx.audio, world.floor === 'stone'); };
 
     const now = () => (clock.live && ctx.audio.ctx ? ctx.audio.ctx.currentTime : time);
@@ -96,7 +96,7 @@ export const pearls: SceneDef = {
         return `While she sings the oysters open. Dive, and bring five pearls to the shell below her rock  ·  ${home} of 5${held ? `  ·  ${held} with you` : ''}`;
       },
       get hint() { return player.swimming ? `WASD SWIM  ·  SHIFT FASTER, COSTS BREATH  ·  C DOWN  ·  SPACE UP  ·  E ${weight ? 'LET GO OF THE STONE' : 'TAKE'}` : 'WASD WALK, SWIM  ·  SHIFT RUN  ·  SPACE JUMP  ·  E USE'; },
-      post: { grain: 0, fringe: 0, vignette: 0.16, tv: 0, film: 0.25 },
+      post: { grain: 0, fringe: 0, vignette: 0.26, tv: 0, film: 0.2, bloom: 0.12, oil: 0.95 },
       music: 'pearls',
       loading: kit.ready.then(() => {
         world.land = new Field(ctx.renderer, [bay.rock, bay.stones, bay.temple], 1, -1, 24, 14);
@@ -136,8 +136,6 @@ export const pearls: SceneDef = {
         moon += ((sings ? 1 : 0) - moon) * (1 - Math.exp(-(sings ? 0.9 : 1.5) * dt));
         U.uMoon.value = moon;
         U.uClear.value += ((haul.necklace === 'given' ? 1 : haul.count('home') * 0.13) - U.uClear.value) * (1 - Math.exp(-0.4 * dt));
-        ctx.renderer.getDrawingBufferSize(drawing);
-        U.uPx.value = Math.max(2.6, Math.min(drawing.y, 1600) / 215);
         U.uFire.value = 0.85 + 0.15 * Math.sin(t * 9) * Math.sin(t * 5.3 + 1) + 0.08 * Math.sin(t * 23);
 
         /* ---------------- you ---------------- */

@@ -72,7 +72,7 @@ src/
     woodpecker/        The Woodpecker: layout.ts, lattice.ts (the sticks of one bay), receiver.ts (the rules), look.ts
                        (fog, steel, concrete), build.ts, world.ts (collision), sounds.ts (static, tunes, knocking)
     pearls/            The Pearl Fishers: layout.ts (shore, depths, beds), dive.ts (the rules: breath, oysters), song.ts (the notes
-                       and the clock), look.ts (the engraver's lines), world.ts (collision, air under the dome), build.ts
+                       and the clock), look.ts (oil paint), world.ts (collision, air under the dome), build.ts
     waiting/           What Is Waiting: layout.ts (hill, path), hours.ts (the rules: height and hour), look.ts (brushwork, light
                        of every hour), and the hill, the house, the walkers and the telescope
     graveyard/         the original moonlit graveyard
@@ -406,13 +406,17 @@ optional PS1 mode, grain and a vignette.
 
 ## The Pearl Fishers
 
-- **Lines:** `ink(c, tone)` in `look.ts` rules black lines across any coordinate `c`. `fwidth` tells how dense they are on screen; they
-  split in two as you come closer, so their distance in pixels (`uPx`) stays the same. Brightness is only the width of the lines, over a flat wash.
+- **Paint:** every shader in `look.ts` adds up light (colours squared), and `finish` turns the sum into pigment: brown blacks, cream
+  whites, little colour in between. One warm lamp from the front left with a baked shadow (`KEY`), cool sky in the shade, moon on the edges.
+  The brush strokes come from the `oil` pass in `core/retro.ts`.
+- **Noise:** `tGrain` packs four neighbouring random numbers in a texel, so smooth noise costs one look instead of four hashes.
+- **Sky:** drawn last at the far plane, so that what is hidden costs nothing.
 - **Clock:** the music sets `clock` in `song.ts` (audio time), the world reads it. Sixteen bars of song, five without. While she sings
   `uMoon` rises, the sea lights up and `Catch.tick` opens the oysters. Without sound the world keeps the same time by itself.
 - **Breath:** 15 seconds. The deepest bed cannot be reached and left on that without a diving stone from the raft; a test checks it.
 - **Second surface:** `World.waterLevel` answers differently under the sunken dome, where air is caught.
-- **Looks while building:** `tools/pearls/build.sh --look leila land` renders pictures of the named parts.
+- **Looks while building:** `tools/pearls/build.sh --look leila land` renders pictures of the named parts; `--try leila veil` builds only
+  those, in seconds, and leaves the game's file alone.
 
 ## Effect settings per scene
 

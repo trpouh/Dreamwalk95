@@ -15,56 +15,62 @@ L = json.load(open(os.path.join(HERE, '.cache', 'plan.json')))
 reset()
 cycles(20)
 done = {}
+# --try leila veil: only these, as pictures, without touching the game's file
+quick = sys.argv[sys.argv.index('--try') + 1:] if '--try' in sys.argv else []
 
 
 def add(name, pieces, distance=0, others=()):
-    o = done[name] = make(name, pieces)
-    if distance:
+    if quick and name not in quick:
+        return
+    o = done[name] = make(name, pieces())
+    if distance and not quick:
         soft(o, distance, [done[k] for k in others])
 
 
 d = np.random.default_rng(5)
-add('rock', N.rock(L), 1.2)
-add('stones', N.stones(L), .8)
-add('temple', N.temple(L), 1.5)
-add('palms', N.palms(L))
-add('agave', N.blades(d, 22, 1.0, GREEN, .060, 1.1))
-add('broad', N.blades(d, 13, 1.0, DEEP, .17, .9))
-add('fern', N.fern(d))
-add('cape', N.cape(L))
-add('leila', H.leila(), .25)
-add('veil', H.veil())
-add('nadir', H.nadir(), .25)
-add('nadirArms', H.nadir_arms(), .12)
+add('rock', lambda: N.rock(L), 1.2)
+add('stones', lambda: N.stones(L), .8)
+add('temple', lambda: N.temple(L), 1.5)
+add('palms', lambda: N.palms(L))
+add('agave', lambda: N.blades(d, 22, 1.0, GREEN, .060, 1.1))
+add('broad', lambda: N.blades(d, 13, 1.0, DEEP, .17, .9))
+add('fern', lambda: N.fern(d))
+add('cape', lambda: N.cape(L))
+add('leila', lambda: H.leila(), .25)
+add('veil', lambda: H.veil())
+add('nadir', lambda: H.nadir(), .25)
+add('nadirArms', lambda: H.nadir_arms(), .12)
 for k in range(3):
-    add(f'fisher{k}', H.fisher(k), .25)
-add('lower', W.valve(False))
-add('upper', W.valve(True))
-add('dish', W.dish(), .3)
-add('pearl', [ball((0, 0, 0), .5, 16, PEARL, col=(1, .97, .92))])
-add('tholos', W.tholos(L), 1.6)
-add('arch', W.arch(L), 1.5)
-add('boat', W.hull(), .6)
-add('wreck', W.hull(True), .6)
-add('raft', W.raft(L), .4)
-add('weight', W.weight())
+    add(f'fisher{k}', lambda: H.fisher(k), .25)
+add('lower', lambda: W.valve(False))
+add('upper', lambda: W.valve(True))
+add('dish', lambda: W.dish(), .3)
+add('pearl', lambda: [ball((0, 0, 0), .5, 16, PEARL, col=(1, .97, .92))])
+add('tholos', lambda: W.tholos(L), 1.6)
+add('arch', lambda: W.arch(L), 1.5)
+add('boat', lambda: W.hull(), .6)
+add('wreck', lambda: W.hull(True), .6)
+add('raft', lambda: W.raft(L), .4)
+add('weight', lambda: W.weight())
 for k in range(3):
-    add(f'coral{k}', W.coral(k), .3)
-add('weed', W.weed())
-add('fish', W.fish())
-add('fire', W.fire())
-export(os.path.join(HERE, '.cache', 'raw.glb'), list(done.values()))
+    add(f'coral{k}', lambda: W.coral(k), .3)
+add('weed', lambda: W.weed())
+add('fish', lambda: W.fish())
+add('fire', lambda: W.fire())
+if not quick:
+    export(os.path.join(HERE, '.cache', 'raw.glb'), list(done.values()))
 # pictures of the work, only of what is named: build.sh --look leila land
-only = sys.argv[sys.argv.index('--look') + 1:] if '--look' in sys.argv else []
+only = sys.argv[sys.argv.index('--look') + 1:] if '--look' in sys.argv else quick
 
 
 def view(name, objects, *how):
-    if name in only:
+    if name in only and all(k in done for k in objects):
         look(os.path.join(HERE, '.cache', f'{name}.png'), [done[k] for k in objects], *how)
 
 
 view('leila', ('leila', 'veil'), (.6, 1.7, 4.2), (-.15, 1.15, 0), (600, 760), 55, (-.6, .55, .6))
-done['nadirArms'].location.z = 1.46
+if 'nadirArms' in done:
+    done['nadirArms'].location.z = 1.46
 view('nadir', ('nadir', 'nadirArms'), (.9, 1.6, -4), (0, 1.05, 0), (600, 760), 55, (-.6, .6, -.5))
 for k in range(3):
     view(f'fisher{k}', (f'fisher{k}',), (.9, 1.0, 2.6), (0, .55, .1), (460, 460), 50, (-.6, .6, .6))
