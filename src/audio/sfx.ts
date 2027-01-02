@@ -177,3 +177,31 @@ export function unfurl(e: AudioEngine): void {
   burst(e, 0, 0.34, 0.3, 'bandpass', 420, 1300, 0.8, 0.2);
   burst(e, 0.05, 0.08, 0.2, 'lowpass', 500, 140, 1, 0.1);
 }
+
+/** A wing-beat at your heels. */
+export function wingBeat(e: AudioEngine): void {
+  burst(e, 0, 0.22, 0.34, 'bandpass', 900, 260, 0.9, 0.4);
+  burst(e, 0.04, 0.3, 0.06, 'highpass', 3200, 5200, 0.7, 0.6);
+}
+
+/** Lightning. `near` 1 is beside you. */
+export function thunder(e: AudioEngine, near: number): void {
+  burst(e, 0, 0.09, 0.75 * near, 'highpass', 1400, 3600, 0.6, 0.5);
+  burst(e, 0.01, 0.6, 0.8 * near, 'lowpass', 2400, 90, 0.8, 0.9);
+  burst(e, 0.25, 2.8, 0.45, 'lowpass', 210, 50, 1, 1);
+}
+
+/** An owl, once. */
+export function hoot(e: AudioEngine, level: number): void {
+  const ctx = live(e);
+  if (!ctx) return;
+  for (const [at, f, len] of [[0, 392, 0.13], [0.24, 372, 0.4]]) {
+    const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain(), wet = ctx.createGain();
+    o.frequency.setValueAtTime(f * 0.94, t); o.frequency.linearRampToValueAtTime(f, t + 0.05); o.frequency.linearRampToValueAtTime(f * 0.93, t + len);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16 * level, t + 0.04); g.gain.linearRampToValueAtTime(0, t + len);
+    wet.gain.value = 1.2;
+    o.connect(g).connect(e.sfxBus); g.connect(wet).connect(e.sfxWet);
+    o.start(t); o.stop(t + len + 0.02);
+    o.onended = () => { o.disconnect(); g.disconnect(); wet.disconnect(); };
+  }
+}
