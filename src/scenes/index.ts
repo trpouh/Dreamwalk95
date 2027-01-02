@@ -19,10 +19,11 @@ import { drowned } from './drowned';
 import { spillway } from './spillway';
 import { olympus } from './olympus';
 import { rain } from './rain';
+import { woodpecker } from './woodpecker';
 
 /**
  * Scene registry. To add a scene, write a module under scenes/<name>/ that
  * exports a SceneDef, then add it to this list — the menu, its live
  * preview and soundtrack switching pick it up automatically.
  */
-export const SCENES: SceneDef[] = [rooftop, afterlife, lostWater, graveyard, cloudKeys, aeroGardens, antenna, horns, hollow, clearing, readingRoom, helium, steeples, amber, moons, ferry, drowned, spillway, olympus, rain];
+export const SCENES: SceneDef[] = [rooftop, afterlife, lostWater, graveyard, cloudKeys, aeroGardens, antenna, horns, hollow, clearing, readingRoom, helium, steeples, amber, moons, ferry, drowned, spillway, olympus, rain, woodpecker];
